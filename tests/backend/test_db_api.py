@@ -17,7 +17,7 @@ class DataAPITests(unittest.TestCase):
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         config = patch.dict(db.CONFIG, {"DB_WRITE_API_KEY": "write-test-key",
-            "ATLAS_RAW_WRITER_PASSWORD": "writer", "ATLAS_ANALYTICS_READER_PASSWORD": "reader"})
+            "ATLAS_SCRAPER_PASSWORD": "writer", "ATLAS_PUBLISHER_PASSWORD": "reader"})
         config.start()
         self.addCleanup(config.stop)
         self.headers = {"X-API-Key": "write-test-key", "Content-Type": "application/json"}
@@ -63,26 +63,27 @@ class DataAPITests(unittest.TestCase):
                 insert.assert_not_called()
 
     def test_read_is_public_and_passes_typed_filters_and_multiple_sort_columns(self):
-        with patch.object(db, 'read_rows', return_value=[{'score': Decimal('4.419')}]) as read:
-            response = self.client.get('/api/db/read', params=[('table', 'scores'),
+        with patch.object(db, 'read_rows', return_value=[{'score': Decimal('4.419'), 'row_digest': b'\xff\x00'}]) as read:
+            response = self.client.get('/api/db/read', params=[('table', 'program_catalog'),
                 ('order_by', 'year'), ('order_by', 'id'), ('filters', '{"year":2026,"score":4.419}'),
-                ('search_column', 'name'), ('q', "' OR 1=1 --"), ('direction', 'desc')])
+                ('search_column', 'name'), ('q', "' OR 1=1 --"), ('direction', 'desc'), ('limit', 20_000)])
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'table': 'scores', 'data': [{'score': 4.419}], 'limit': 50, 'offset': 0})
-        self.assertEqual(read.call_args.args, ('scores', {'year': 2026, 'score': Decimal('4.419')},
-            ['year', 'id'], 'desc', 'name', "' OR 1=1 --", 50, 0))
+        self.assertEqual(response.json(), {'table': 'program_catalog',
+            'data': [{'score': 4.419, 'row_digest': 'ff00'}], 'limit': 20_000, 'offset': 0})
+        self.assertEqual(read.call_args.args, ('program_catalog', {'year': 2026, 'score': Decimal('4.419')},
+            ['year', 'id'], 'desc', 'name', "' OR 1=1 --", 20_000, 0))
 
     def test_invalid_read_parameters_stop_before_database(self):
-        for extra in ({'order_by': ''}, {'limit': 101}, {'offset': -1},
+        for extra in ({'order_by': ''}, {'limit': 20_001}, {'offset': -1},
                       {'direction': 'asc; DROP TABLE raw.api_responses'},
                       {'order_by': 'id;select'}, {'table': 'raw.api_responses'},
                       {'filters': '[]'}, {'filters': '{bad'}, {'filters': '{"x":NaN}'},
                       {'search_column': 'name'}, {'q': 'test'}):
             with self.subTest(extra=extra), patch.object(db, 'read_rows') as read:
-                response = self.client.get('/api/db/read', params={'table': 'scores', 'order_by': 'id', **extra})
+                response = self.client.get('/api/db/read', params={'table': 'program_catalog', 'order_by': 'id', **extra})
                 self.assertEqual(response.status_code, 422, response.text)
                 read.assert_not_called()
-        self.assertEqual(self.client.get('/api/db/read', params={'table': 'scores'}).status_code, 422)
+        self.assertEqual(self.client.get('/api/db/read', params={'table': 'program_catalog'}).status_code, 422)
 
     def test_database_failure_does_not_expose_details(self):
         with patch.object(db.psycopg, 'connect', side_effect=psycopg.OperationalError('secret detail')):
@@ -93,7 +94,7 @@ class DataAPITests(unittest.TestCase):
             self.assertEqual(self.client.post('/api/db/write', json={'table': 'x', 'data': {}}).status_code, 503)
 
     def test_old_data_routes_are_removed_and_bot_routes_stay_registered(self):
-        for path in ('/api/veri-kapsami', '/api/universiteler', '/api/programlar',
+        for path in ('/api/veri-kapsami', '/api/universiteler',
                      '/api/net-sonuclari', '/api/sege', '/api/urap', '/api/rapor-yayinlari'):
             self.assertEqual(self.client.get(path).status_code, 404)
             self.assertEqual(self.client.post(path, json={}).status_code, 404)
@@ -106,12 +107,16 @@ class DataAPITests(unittest.TestCase):
         self.assertEqual(self.client.get('/admin/tuik/').status_code, 200)
         self.assertEqual(self.client.get('/admin/tuik/assets/admin.js').status_code, 200)
 
-    def test_swagger_exposes_only_two_data_operations(self):
+    def test_swagger_exposes_data_and_auth_operations(self):
         schema = self.client.get('/openapi.json').json()
-        self.assertEqual({path for path in schema['paths'] if path.startswith('/api/')},
-            {'/api/db/write', '/api/db/read'})
+        self.assertTrue({'/api/db/write', '/api/db/read', '/api/auth/login', '/api/admin/users',
+                         '/api/auth/me', '/api/auth/logout', '/api/panel/trend', '/api/panel/talep',
+                         '/api/panel/iller', '/api/panel/karsilastir'} <= schema['paths'].keys())
+        self.assertEqual(schema['paths']['/api/panel/trend']['get']['security'], [{'SiteSession': []}])
         self.assertIn('security', schema['paths']['/api/db/write']['post'])
         self.assertNotIn('security', schema['paths']['/api/db/read']['get'])
+        self.assertNotIn('security', schema['paths']['/api/auth/login']['post'])
+        self.assertEqual(schema['paths']['/api/admin/users']['post']['security'], [{'AuthAdminKey': []}])
         self.assertIn('requestBody', schema['paths']['/api/db/write']['post'])
 
 

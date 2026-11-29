@@ -1,0 +1,7 @@
+node_modules
+dist
+.env.local
+*.local
+
+# Veritabanının anlık kopyası (dosya modu, yalnız yerel deneme). Site canlı veriyi API'den okur.
+public/veri/

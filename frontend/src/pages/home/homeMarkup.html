@@ -1,0 +1,152 @@
+<div class="app" lang="{{@dil}}">
+<header class="nav" id="nav">
+  <a class="brand" href="#sahne" aria-label="{{ÜniRota, başa dön}}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="var(--blue)"/><path d="M11 25L37 13L30 36L24 29Z" fill="#fff"/><path d="M24 29L37 13L21 27Z" fill="#D9D3F7"/></svg>ÜniRota</a>
+  <nav class="links" aria-label="{{Sayfa bölümleri}}"><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a class="ek" href="#degisim">{{Neler değişti}}</a><a href="#panolar">{{Panolar}}</a><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
+  <div class="tools">
+    <a class="mcta" href="/sira" data-link>{{Sıramla bak}}</a>
+    <a class="gir" href="/giris" data-link data-giris aria-label="{{Giriş yap}}" title="{{Giriş yap}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>{{Giriş}}</span></a>
+    <button type="button" id="langBtn" class="dil" lang="{{@dilKodu}}" aria-label="{{@dilEtiketi}}" title="{{@dilEtiketi}}">{{@dilKisa}}</button>
+    <button type="button" id="themeBtn" aria-label="{{Gece görünümüne geç}}" title="{{Gün batımı / gece}}"></button>
+    <button type="button" class="menu-dugme" aria-expanded="false" aria-controls="mobilMenu" aria-label="{{Menü}}" title="{{Menü}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <nav id="mobilMenu" class="mobil-menu" aria-label="{{Menü}}" hidden><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a href="#degisim">{{Neler değişti}}</a><a href="#panolar">{{Panolar}}</a><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
+</header>
+
+<main id="main">
+<div class="skyw" id="skyw">
+  <div class="skybg" id="skybg" aria-hidden="true"></div>
+
+  <section class="scene" id="sahne" aria-labelledby="h1">
+    <div class="stick" id="stick">
+      <svg id="sceneSvg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+      <div class="stext">
+        <div class="stx on" data-s="0"><h1 id="h1">{{Hayalindeki<br>kampüs nerede?}}</h1><p>{{Bölümleri, şehirleri ve üniversiteleri haritada keşfet.}}</p></div>
+        <div class="stx" data-s="1"><h2>{{Liseden kampüse.}}</h2><p>{{Dört yılın YÖK Atlas verisi, harita ve resimlerle.}}</p></div>
+        <div class="stx" data-s="2"><h2>{{Hadi, haritaya inelim.}}</h2><p id="sNums"></p><a class="btn pri" href="#harita">{{Haritaya in}} <span aria-hidden="true">↓</span></a></div>
+      </div>
+      <div class="hint" id="hint">{{Aşağı kaydır}}<i></i></div>
+    </div>
+  </section>
+
+  <section class="mapsec" id="harita" aria-labelledby="mT">
+    <div class="mhead"><h2 id="mT">{{Türkiye'yi keşfet}}</h2><p>{{Bir konu seç, şehirler yükselsin. Bir şehre dokun, üniversitelerini gör.}}</p></div>
+    <form class="search" id="search" autocomplete="off" role="search">
+      <div class="f sbox"><label for="q">{{Ne arıyorsun?}}</label>
+        <svg class="mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        <input class="inp" id="q" placeholder="{{Bölüm, üniversite ya da şehir}}" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list">
+        <ul class="sugg" id="sugg" role="listbox" aria-label="{{Öneriler}}" hidden></ul></div>
+      <div class="f"><label for="tbMax">{{Taban sırası en fazla}}</label><input class="inp num" id="tbMax" inputmode="numeric" placeholder="{{Boş bırakabilirsin}}"></div>
+      <button class="btn pri go" type="submit">{{Haritada göster}}</button>
+      <div class="quick" id="quick">{{Hızlı bak:}} <button type="button" class="qc" data-q="{{Tıp}}">{{Tıp}}</button><button type="button" class="qc" data-q="{{Bilgisayar Mühendisliği}}">{{Bilgisayar Mühendisliği}}</button><button type="button" class="qc" data-q="{{Hukuk}}">{{Hukuk}}</button><button type="button" class="qc" data-q="İzmir">İzmir</button><button type="button" class="qc" data-q="ODTÜ">ODTÜ</button></div>
+      <div class="sres" id="sres" aria-live="polite"></div>
+    </form>
+    <div class="mgrid">
+      <div class="lcol" id="lcol">
+        <div class="lenses" id="lenses" role="group" aria-label="{{Haritada ne görmek istersin?}}"></div>
+        <div class="legend" id="legend" aria-live="polite"></div>
+        <div class="cpanel" id="cpanel" hidden aria-live="polite"></div>
+      </div>
+      <div class="stagebox">
+        <div class="stage" id="stage"><div class="labels"></div><div class="tip" hidden></div></div>
+      </div>
+    </div>
+    <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V38C80 18 150 44 230 34S370 8 450 26 600 48 690 30 850 6 940 24 1100 50 1190 32 1360 14 1440 30V60Z"/></svg>
+  </section>
+</div>
+
+<section class="sec bol" id="bolumler" aria-labelledby="bT">
+  <div class="head" data-rise><h2 id="bT">{{Ne okumak istersin?}}</h2><p>{{Bölümünü ara ya da bir resme dokun: nerede okunur, girmek için hangi sıra gerekir?}}</p></div>
+  <!-- Bölüm arama kutusu (React: src/components/BolumArama.tsx, AnaSayfa.tsx buraya yerleştirir) -->
+  <div class="bara-yer" id="bolumAraYer"></div>
+  <div class="bwrap">
+    <div class="icons" id="icons"></div>
+    <div class="bpanel" id="bpanel" aria-live="polite"></div>
+  </div>
+</section>
+
+<section class="sec" id="yakin" aria-labelledby="yT">
+  <div class="head" data-rise><h2 id="yT">{{Evine yakın okullar}}</h2><p>{{Şehrini seç, ne kadar uzağa gidebileceğini söyle.}}</p></div>
+  <div class="ywrap">
+    <div class="ybar">
+      <div class="yform">
+        <div class="f"><label for="yHome">{{Şehrin}}</label><div class="selw"><select class="inp" id="yHome"></select></div></div>
+        <div class="f"><span class="lb" id="ykL">{{En fazla}}</span><div class="seg s3" role="group" aria-labelledby="ykL" id="yKm"><button type="button" data-km="100" aria-pressed="false">100 km</button><button type="button" data-km="250" aria-pressed="true">250 km</button><button type="button" data-km="500" aria-pressed="false">500 km</button></div></div>
+      </div>
+      <div class="ynums" id="yNums" aria-live="polite"></div>
+    </div>
+    <div class="ylc"><h3 class="yh">{{En yakın şehirler}}</h3><ul class="ylist" id="yList" aria-label="{{Yakındaki şehirler}}"></ul></div>
+    <div class="ymap"><div class="stage" id="ystage"><div class="labels"></div><div class="tip" hidden></div></div><p class="cap">{{Kesik çizgili halka seçtiğin mesafe. Bir şehre dokun, o şehre yaklaşalım.}}</p></div>
+  </div>
+</section>
+
+<section class="sec" id="sira-tanitim" aria-labelledby="tzT" style="padding-top:0">
+  <a class="tzcard" href="/sira" data-link data-rise>
+    <span class="tzart" id="tzArt" aria-hidden="true"></span>
+    <span class="tztx"><h2 id="tzT">{{Sıranı biliyor musun?}}</h2><p>{{Başarı sıranı yaz, programları Rahat, Sınırda ve Zor diye ayıralım.}}</p><span class="btn pri">{{Sıramla bak}} <span aria-hidden="true">→</span></span></span>
+  </a>
+</section>
+
+<section class="sec" id="degisim" aria-labelledby="dT" style="padding-top:0">
+  <div class="head" data-rise><h2 id="dT">{{Bu yıl neler değişti?}}</h2><p>{{Dört yılın taban sıralarından üç kısa hikâye.}}</p></div>
+  <div class="hl" id="hl"></div>
+</section>
+
+<section class="sec" id="yanyana" aria-labelledby="cT" style="padding-top:0">
+  <div class="head" data-rise><h2 id="cT">{{İki üniversiteyi yan yana koy}}</h2><p>{{İki okul seç, farkı bir bakışta gör.}}</p></div>
+  <div class="cmp">
+    <div class="chead">
+      <div class="cside a"><div class="cban" id="cBanA"></div><div class="f"><label for="cA"><span class="cdot a"></span>{{Birinci okul}}</label><div class="selw"><select class="inp" id="cA"></select></div></div><small id="cMetaA"></small></div>
+      <button type="button" class="cswap" id="cSwap" aria-label="{{İki okulun yerini değiştir}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></button>
+      <div class="cside b"><div class="cban" id="cBanB"></div><div class="f"><label for="cB"><span class="cdot b"></span>{{İkinci okul}}</label><div class="selw"><select class="inp" id="cB"></select></div></div><small id="cMetaB"></small></div>
+    </div>
+    <div class="cbars" id="cBars"></div>
+    <div class="cfoot" id="cFoot"></div>
+    <p class="cnote">{{Örnek veri. Yayın sayısı OpenAlex'ten, kira TCMB'den gelecek.}}</p>
+  </div>
+</section>
+
+<section class="sec" id="panolar" aria-labelledby="pT" style="padding-top:0">
+  <div class="head" data-rise><h2 id="pT">{{Daha fazlası burada}}</h2><p>{{Bir kartpostal seç. Önce kısa özet, sonra ayrıntılı pano.}}</p></div>
+  <div class="pcs" id="pcs"></div>
+</section>
+</main>
+
+<!-- Eski "Sıranla bak" bölümü. Artık /sira React sayfası kullanılıyor (src/pages/sira); ana sayfa kodu bu öğelere bağlı olduğu için şimdilik duruyor. -->
+<div class="pv" id="siraPage" hidden>
+  <div class="pv-in">
+    <a class="back" href="#harita">{{← Ana sayfaya dön}}</a>
+    <h1 id="sT" tabindex="-1">{{Sıranla bak}}</h1>
+    <p class="d">{{Başarı sıranı ve puan türünü yaz. Programları Rahat, Sınırda ve Zor diye ayıralım. Bu bir tahmindir, kesin sonuç değildir.}}</p>
+    <form class="dock" id="dock" autocomplete="off">
+      <div class="f"><label for="home">{{Şehrin}}</label><div class="selw"><select class="inp" id="home"></select></div></div>
+      <div class="f"><label for="rank">{{Başarı sıran}}</label><input class="inp num" id="rank" inputmode="numeric" value="{{@ornekSira}}" placeholder="{{Örneğin 85.000}}"></div>
+      <div class="f ty"><span class="lb" id="tyL">{{Puan türü}}</span><div class="seg" role="group" aria-labelledby="tyL" id="tySeg">
+        <button type="button" data-ty="SAY" aria-pressed="true">{{Sayısal}}</button><button type="button" data-ty="EA" aria-pressed="false">{{Eşit ağ.}}</button><button type="button" data-ty="SÖZ" aria-pressed="false">{{Sözel}}</button><button type="button" data-ty="DİL" aria-pressed="false">{{Dil}}</button></div></div>
+      <button class="btn pri go" type="submit">{{Göster}} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5L21 4L15.5 20.5L11.5 15.5Z" fill="currentColor"/></svg></button>
+      <div class="sum" id="sum" aria-live="polite"></div>
+    </form>
+    <div id="rRes" hidden>
+      <div class="smap" id="smap"><div class="stage" id="sstage"><div class="labels"></div><div class="tip" hidden></div></div><p class="cap">{{Kâğıt uçaklar şehrinden, sıranla Rahat ya da Sınırda girebileceğin programların olduğu şehirlere uçar. Bir şehre dokun.}}</p></div>
+      <div class="chance" role="tablist" aria-label="{{Şans grupları}}" id="chance"></div>
+      <div class="list">
+        <div class="lhead" id="lhead"></div>
+        <div class="rows" id="rows" role="tabpanel"></div>
+        <div class="lmore" id="lmore"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="foot">
+  <svg class="fplane" viewBox="0 0 380 160" aria-hidden="true"><path d="M10 140C80 150 120 60 200 80S300 40 330 30" fill="none" stroke="var(--on-navy-soft)" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/><g transform="translate(340 26) rotate(-18)"><path d="M-26 -12L24 0L-26 12L-16 0Z" fill="#fff"/><path d="M-16 0L24 0L-20 8Z" fill="#D9D3F7"/></g></svg>
+  <p class="fl">{{Resmî veriler ve tercih kılavuzu için}} <a href="https://yokatlas.yok.gov.tr" target="_blank" rel="noopener">yokatlas.yok.gov.tr</a></p>
+  <div class="fgrid"><p><b>ÜniRota</b><br>{{YÖKAtlas Intelligence, COM0402 öğrenci projesi}}</p><p>{{Bu site resmî YÖK sitesi değildir.}}<br>{{Sayfadaki sayılar örnektir.}}</p><p>Hasan Mert Yıldırım, Ahmet Celal Koç,<br>Merve Gündoğdu, Emre Cantürk</p><p><a href="#sahne">{{Başa dön ↑}}</a></p></div>
+  <p class="fsrc">{{Harita sınırları: ©}} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{{OpenStreetMap katkıda bulunanlar}}</a> {{(ODbL 1.0), geoBoundaries üzerinden. İl ve ilçe adları: turkiye-api, Ubeyde Emir Özdemir (MIT).}}</p>
+</footer>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT" hidden><button class="x" type="button" data-close aria-label="{{Kapat}}">✕</button><div id="sheetBody"></div></aside>
+<div class="dlg" id="dlg" hidden><div class="scrim" data-close style="position:absolute"></div><div class="box" role="dialog" aria-modal="true" aria-labelledby="dlgT"><button class="x" type="button" data-close aria-label="{{Kapat}}">✕</button><div id="dlgBody"></div></div></div>
+<div class="page" id="page" hidden><div class="inner" id="pageBody"></div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+</div>

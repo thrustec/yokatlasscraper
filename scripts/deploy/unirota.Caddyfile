@@ -1,0 +1,35 @@
+{
+	admin off
+}
+
+{$UNIROTA_SITE_ADDRESS} {
+	bind {$UNIROTA_BIND:0.0.0.0}
+
+	@site_read {
+		method GET OPTIONS
+		path_regexp site_read ^/api/(db/read|auth/me|programlar(/([0-9]+|disa-aktar))?|universiteler/[0-9]+|universities/[0-9]+/(logo|photo)|sira-adaylari|bolumler(/[a-z0-9-]+)?|panel/(trend|talep|iller|karsilastir|program/[0-9]+/yorum|universite/[0-9]+/talep|bolum/[a-z0-9-]+/egilim))$
+	}
+	@site_session {
+		method POST OPTIONS
+		path /api/auth/login /api/auth/logout
+	}
+	@internal path /api /api/* /ops /ops/* /admin /admin/* /status /docs /docs/* /openapi.json /redoc
+	@site_asset {
+		path_regexp site_asset ^/assets/[^/]+-[A-Za-z0-9_-]{8}[.][A-Za-z0-9]+$
+		file
+	}
+
+	route {
+		encode zstd gzip
+		reverse_proxy @site_read {$UNIROTA_API_ADDRESS:127.0.0.1:8000} {
+			header_up X-Unirota-Edge 1
+		}
+		reverse_proxy @site_session {$UNIROTA_API_ADDRESS:127.0.0.1:8000}
+		respond @internal 404
+		root * {$UNIROTA_SITE_ROOT:/srv/unirota/dist}
+		header Cache-Control "no-cache"
+		header @site_asset Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}
