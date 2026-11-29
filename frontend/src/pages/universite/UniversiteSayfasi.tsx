@@ -8,6 +8,7 @@ import { Ikon } from '../../components/Ikon';
 import { Kilitli } from '../../components/Kilitli';
 import { Kutucuk } from '../../components/Kutucuk';
 import { SiteBasligi } from '../../components/SiteBasligi';
+import { UniversiteGorseli } from '../../components/UniversiteGorseli';
 import { PT_ADI } from '../../data/sabitler';
 import { TANITIM } from '../../data/tanitim';
 import type { Burs, ProgramDetay, PuanTuru, UniversiteDetay } from '../../data/tipler';
@@ -15,7 +16,6 @@ import { doluSayilar } from '../../lib/sira';
 import { ortanca } from '../panel/ortak';
 import { useVeri } from '../../data/useVeri';
 import { puanYaz, sayi, t } from '../../i18n';
-import { kampusSvg } from '../../lib/kampus';
 import { sade } from '../../lib/metin';
 import { kaynakYazisi } from '../../lib/kaynak';
 import { ORNEK_MOD } from '../../api/ayarlar';
@@ -53,7 +53,6 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
     return u.programlar.filter((p) => (!pt || p.puanTuru === pt) && (!k || sade(`${p.ad} ${t(p.ad)}`).includes(k)));
   }, [u, pt, suzgec]);
   const gorunen = hepsi ? liste : liste.slice(0, 12);
-  const kampus = useMemo(() => ({ __html: kampusSvg({ id: u.id, short: u.kisa }, true) }), [u]);
 
   return (
     <>
@@ -64,7 +63,9 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
         </Link>
 
         <header className="uni-kahraman">
-          <div className="uni-kampus" dangerouslySetInnerHTML={kampus} />
+          <div className="uni-kampus">
+            <UniversiteGorseli key={u.id} u={u} tur="photo" />
+          </div>
           <div className="uni-baslik">
             <ul className="rozetler">
               <li className={u.tur === 'Vakıf' ? 'v' : ''}>{t(u.tur)}</li>

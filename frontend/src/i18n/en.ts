@@ -578,6 +578,7 @@ export const EN: Record<string, string> = {
   'Ada göre': 'By name',
   'Aynı bölüm {n} okulda var; bu program en zor {s}. sırada.': 'This program is offered at {n} universities; this one is No. {s} hardest to get into.',
   'Birine dokun, sayfası açılsın: bölümleri, kontenjanı, kampüsü.': 'Tap one to open its page: programs, quota, campus.',
+  '{ad} kampüs fotoğrafı': '{ad} campus photo',
   'Bu bölüm yalnız bu okulda var.': 'Only this university offers this program.',
   'Bu program': 'This program',
   'Bu program ile Türkiye’deki aynı bölümlerin ortancası. Yorumlar bizim; karar senin.': 'This program next to the median of the same program across Türkiye. The comments are ours; the choice is yours.',

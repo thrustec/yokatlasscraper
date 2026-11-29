@@ -17,6 +17,7 @@ from backend import db
 from backend.auth import SESSION_COOKIE, allowed_origins, require_user, router as auth_router
 from backend.site_analysis import router as analysis_router
 from backend.site_catalog import MAX_PAGE_SIZE, router as catalog_router
+from backend.site_media import router as media_router
 from backend.tuik_admin import router as tuik_admin_router
 from backend.yokatlas_raw import router as yokatlas_raw_router
 
@@ -58,6 +59,7 @@ app.include_router(tuik_admin_router)
 app.include_router(auth_router)
 app.include_router(analysis_router)
 app.include_router(catalog_router)
+app.include_router(media_router)
 
 
 @app.middleware("http")

@@ -229,7 +229,10 @@
 /* üniversite sayfası */
 .uni-kahraman{position:relative;border-radius:calc(var(--r) + 6px);overflow:hidden;background:linear-gradient(180deg,var(--s1),var(--s3));min-height:260px;display:grid;align-items:end}
 .uni-kampus{position:absolute;inset:0}
-.uni-kampus svg{width:100%;height:100%;display:block}
+.uni-gorsel-cizim,.uni-gorsel-cizim svg{display:block;width:100%;height:100%}
+.uni-gorsel{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0}
+.uni-gorsel[data-yuklendi="true"]{opacity:1}
+.uni-kampus .uni-gorsel{object-fit:cover;object-position:center 35%}
 .uni-baslik{position:relative;display:grid;gap:10px;padding:clamp(18px,3vw,32px);background:linear-gradient(0deg,var(--card) 0%,color-mix(in srgb,var(--card) 92%,transparent) 70%,transparent);margin-top:150px}
 .uni-baslik h1{font-family:var(--fd);font-weight:700;font-size:clamp(1.8rem,1.2rem + 2.6vw,3.2rem);letter-spacing:-.045em;line-height:1.02;margin:0;text-wrap:balance}
 
@@ -342,8 +345,8 @@ a.panel-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .uni-kart{display:grid;height:100%;background:var(--card);border-radius:var(--r);overflow:hidden;text-decoration:none;color:var(--ink);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
 .uni-kart:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 14px 30px rgba(29,26,58,.12)}
 .uni-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.uni-kart-resim{display:block;height:120px;background:linear-gradient(180deg,var(--s1),var(--s3));overflow:hidden}
-.uni-kart-resim svg{width:100%;height:100%;display:block}
+.uni-kart-resim{position:relative;display:block;height:120px;background:linear-gradient(180deg,var(--s1),var(--s3));overflow:hidden}
+.uni-kart-resim .uni-gorsel{inset:10px 0;margin:auto;width:calc(100% - 24px);max-width:180px;height:calc(100% - 20px);padding:8px;object-fit:contain;background:#fff;border-radius:var(--r-s)}
 .uni-kart-metin{display:grid;gap:4px;padding:14px 16px 16px;align-content:start}
 .uni-kart-metin b{font-size:1.05rem;line-height:1.25}
 .uni-kart-metin small{display:flex;gap:6px;align-items:center;color:var(--muted);font-weight:600;font-size:.88rem}
