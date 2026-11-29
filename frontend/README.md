@@ -52,6 +52,27 @@ Ana sayfanın eski bağlantıları da çalışır: `/#sira` → `/sira`, `/#uni-
 
 Sunucuda tüm adresler `index.html`'e yönlendirilmeli (nginx: `try_files $uri /index.html;`).
 
+## Sunucuyu güncelleme
+
+Sunucuda site Caddy ile `/srv/unirota/dist` klasöründen sunulur (`127.0.0.1:8010`, tünelle açılır).
+Sunucuda Node yoktur; `guncelle-site.sh` GitHub'daki son kodu çeker, siteyi geçici bir Node kutusunda
+(Docker, `node:22-slim`) canlı veri ayarlarıyla derler ve klasöre koyar. Önceki sürüm `dist.onceki`'de kalır.
+
+```bash
+sudo bash /opt/yokatlas-admin/repo/frontend/guncelle-site.sh            # elle güncelle
+sudo bash /opt/yokatlas-admin/repo/frontend/guncelle-site.sh --geri-al  # önceki sürüme dön
+sudo bash /opt/yokatlas-admin/repo/frontend/otomatik-guncelleme-kur.sh  # 5 dakikada bir kendiliğinden
+```
+
+Otomatik güncelleme yalnız `main`'de `frontend/` değişince derler. Kayıtlar: `journalctl -u unirota-site-guncelle`.
+
+## Hız
+
+- Her sayfanın kodu ayrı parça (`App.tsx` içinde `lazy`); 3B harita (three.js) ve grafikler (ECharts,
+  `components/grafikMotoru.ts`) yalnız gereken sayfada iner.
+- Büyük tablolar (programlar, yıllar) sayfa kodu inerken istenmeye başlar (`onYukle`, `api/katalog.ts`) ve
+  tarayıcıda 5 dakika saklanır (IndexedDB, `SAKLAMA_MS`). Veritabanındaki bir değişiklik en geç 5 dakikada görünür.
+
 Kural: ham veri herkese açık, bizim yorumladığımız analizler girişli. Giriş isteyen bölümler frontend'de
 yalnızca gizlenir; asıl koruma backend'de olmalı (401).
 Backend'in neleri sağlaması gerektiği Emre'ye ayrı bir notla iletildi.

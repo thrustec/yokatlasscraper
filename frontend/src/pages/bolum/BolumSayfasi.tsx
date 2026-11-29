@@ -18,6 +18,7 @@ import { GRUP } from '../../lib/bolumler';
 import { dilListesi } from '../../lib/metin';
 import { siraFarki, siraFarkiTers } from '../../lib/sira';
 import { kaynakYazisi } from '../../lib/kaynak';
+import { DOSYA_MOD, ORNEK_MOD } from '../../api/ayarlar';
 
 type Siralama = 'zor' | 'kolay' | 'kontenjan' | 'sehir';
 const SAYFA = 20;
@@ -135,7 +136,7 @@ function BolumIcerik({ b }: { b: BolumDetay }) {
             <Ikon ad="ara" /> {t('Aramada listele')}
           </Link>
         </div>
-        <p className="kaynak">{kaynakYazisi('YÖK Atlas, TÜİK', 'TÜİK')}</p>
+        <p className="kaynak">{kaynakYazisi('YÖK Atlas, TÜİK', ORNEK_MOD || DOSYA_MOD ? 'TÜİK' : undefined)}</p>
       </main>
     </>
   );
@@ -234,7 +235,7 @@ function Istihdam({ b }: { b: BolumDetay }) {
               </span>
             ))}
           </div>
-          <p className="kaynak">{t('Kaynak: TÜİK, Yükseköğretim Mezunları İşgücü İstatistikleri. Sayılar örnektir.')}</p>
+          <p className="kaynak">{kaynakYazisi(t('TÜİK, Yükseköğretim Mezunları İşgücü İstatistikleri'), ORNEK_MOD || DOSYA_MOD ? 'TÜİK' : undefined)}</p>
         </>
       )}
     </section>

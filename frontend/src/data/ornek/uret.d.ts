@@ -23,6 +23,7 @@ export interface Universite {
   prog?: number;
   bos?: number;
   bolum?: Set<string>;
+  /** Gerçek modda: yayın sayısı (OpenAlex) */ pub?: number;
 }
 
 export interface Program {
@@ -71,12 +72,15 @@ export const KAYNAK: {
   /** Bu yıl boş kalan toplam yer ve en çok boş kalan 5 program: [bölüm, üniversite, boş] */
   bosToplam: number;
   bosEnCok: [string, string, number][];
+  /** Gerçek il profili (plaka -> genç nüfus, yıllık kira artışı %, yayın); dış veri yoksa null */
+  il: Record<number, { genc: number; kira: number; yayin: number }> | null;
 };
 /** Gerçek modda UNIS, PROGS, P, ALL ve T'yi veritabanı verisiyle doldurur (initHome'dan önce). */
 export function gercekVeriyiYerlestir(
   ps: import('../tipler').ProgramOzet[],
   us: import('../tipler').UniversiteOzet[],
   yillar: Map<number, import('../tipler').YilVerisi[]>,
+  iller?: import('../tipler').IlProfili[],
 ): void;
 export function rng(seed: number): () => number;
 export function km(a: [number, number], b: [number, number]): number;

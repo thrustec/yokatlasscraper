@@ -29,20 +29,76 @@ export const TABLOLAR = {
   ilProfili: { ad: 'site_il_profili_v1', sira: 'il_plaka' },
   /** TÜİK mezun istihdamı, bölüm × yıl (bkz. devir notu) */
   bolumIstihdam: { ad: 'site_bolum_istihdam_v1', sira: 'bolum_adi' },
+  // Yerleşenlerin ortalama netleri (Celal'in yok069 verisi; db/site_program_netleri.sql)
+  programNetleri: { ad: 'site_program_netleri_v1', sira: 'yil' },
 } as const;
 
 /** Gerçek modda sayfa boyu API'nin sınırı; dosya modunda dosya zaten tek parça, büyük sayfa yeter. */
 const SAYFA = DOSYA_MOD ? 50_000 : API_SAYFA;
-/** Aynı anda gönderilen sayfa isteği: sayfa küçükse (API'nin 100 satır sınırı) paralel, büyükse tek tek. */
-const ESZAMANLI = SAYFA >= 5000 ? 1 : 6;
+/**
+ * Aynı anda gönderilen sayfa isteği. Sayfa küçükse (API'nin eski 100 satır sınırı) hep 6.
+ * Sayfa büyükse yalnız 20 binden çok satırı olan yıl tablosu 3 sayfayı birlikte ister (40 bin satır tek
+ * seferde gelir); diğerleri tek sayfaya sığar, boş istekle veritabanı boşuna yorulmasın.
+ */
+const eszamanli = (ad: string) => (SAYFA < 5000 ? 6 : ad === TABLOLAR.programYillari.ad ? 3 : 1);
 const onbellek = new Map<string, Promise<Record<string, unknown>[]>>();
 
-/** Bir tablonun tamamını sayfa sayfa okur (oturum boyunca bir kez). */
+/**
+ * Büyük tablolar tarayıcıda (IndexedDB) en çok bu kadar süre saklanır. Dil değiştirince ya da sayfa
+ * yenilenince aynı 10 MB yeniden indirilmesin diye. Veritabanındaki bir değişiklik en geç bu süre sonra görünür.
+ */
+const SAKLAMA_MS = 5 * 60 * 1000;
+const DEPO_ADI = 'unirota-tablolar';
+
+function depoAc(): Promise<IDBDatabase | null> {
+  return new Promise((coz) => {
+    try {
+      const istek = indexedDB.open(DEPO_ADI, 1);
+      istek.onupgradeneeded = () => istek.result.createObjectStore('t');
+      istek.onsuccess = () => coz(istek.result);
+      istek.onerror = () => coz(null);
+      istek.onblocked = () => coz(null);
+    } catch {
+      coz(null); // depolama kapalı (gizli pencere, önizleme): her seferinde API'den okunur
+    }
+  });
+}
+
+async function saklananiOku(ad: string): Promise<Record<string, unknown>[] | null> {
+  const db = await depoAc();
+  if (!db) return null;
+  return new Promise((coz) => {
+    try {
+      const istek = db.transaction('t').objectStore('t').get(ad);
+      istek.onsuccess = () => {
+        const k = istek.result as { zaman: number; satirlar: Record<string, unknown>[] } | undefined;
+        coz(k && Date.now() - k.zaman < SAKLAMA_MS ? k.satirlar : null);
+      };
+      istek.onerror = () => coz(null);
+    } catch {
+      coz(null);
+    }
+  });
+}
+
+async function sakla(ad: string, satirlar: Record<string, unknown>[]) {
+  const db = await depoAc();
+  try {
+    db?.transaction('t', 'readwrite').objectStore('t').put({ zaman: Date.now(), satirlar }, ad);
+  } catch {
+    /* yer yoksa saklanmaz, sorun değil */
+  }
+}
+
+/** Bir tablonun tamamını sayfa sayfa okur (oturum boyunca bir kez; tarayıcıda birkaç dakika saklanır). */
 function tumTablo(ad: string, sira: string): Promise<Record<string, unknown>[]> {
   let p = onbellek.get(ad);
   if (!p) {
     p = (async () => {
+      const saklanan = DOSYA_MOD ? null : await saklananiOku(ad);
+      if (saklanan) return saklanan;
       const satirlar: Record<string, unknown>[] = [];
+      const ESZAMANLI = eszamanli(ad);
       for (let baslangic = 0; ; baslangic += SAYFA * ESZAMANLI) {
         const parcalar = await Promise.all(
           Array.from({ length: ESZAMANLI }, (_, i) =>
@@ -56,6 +112,7 @@ function tumTablo(ad: string, sira: string): Promise<Record<string, unknown>[]> 
         }
         if (bitti) break;
       }
+      if (!DOSYA_MOD) void sakla(ad, satirlar);
       return satirlar;
     })();
     p.catch(() => onbellek.delete(ad));
@@ -64,8 +121,22 @@ function tumTablo(ad: string, sira: string): Promise<Record<string, unknown>[]> 
   return p;
 }
 
+/**
+ * Sayfanın kodu inerken büyük tabloların indirilmesine de başlanır (ikisi sırayla değil, aynı anda olsun).
+ * Yıl tablosu yalnız onu kullanan sayfalarda istenir.
+ */
+export function onYukle(yol: string) {
+  if (ORNEK_MOD) return;
+  const hata = () => {
+    /* sayfanın kendisi yeniden dener ve hatayı gösterir */
+  };
+  tumTablo(TABLOLAR.programlar.ad, TABLOLAR.programlar.sira).catch(hata);
+  tumTablo(TABLOLAR.universiteler.ad, TABLOLAR.universiteler.sira).catch(hata);
+  if (yol === '/' || /^\/(sira|bolum\/|panel)/.test(yol)) tumTablo(TABLOLAR.programYillari.ad, TABLOLAR.programYillari.sira).catch(hata);
+}
+
 /** TÜİK mezun istihdamı tablosu veritabanına eklenince true yapılır (bkz. devir notu). */
-const ISTIHDAM_TABLOSU_VAR = false;
+const ISTIHDAM_TABLOSU_VAR = true;
 
 const sayiAl = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
 
@@ -241,8 +312,8 @@ export async function ilProfilleriGetir(): Promise<IlProfili[]> {
     return ornek.ilProfilleri();
   }
   const [ps, us] = await Promise.all([programlariGetir(), universiteleriGetir()]);
-  // Dış veri (TÜİK, SEGE, EVDS, OpenAlex) henüz veritabanında yok: tablo gelene kadar o kolonlar
-  // örnek, il başına üniversite / program / kontenjan sayıları gerçek veriden.
+  // Dış veri (TÜİK, SEGE, EVDS, OpenAlex) analytics.site_il_profili_v1'den. Tablo okunamazsa o kolonlar
+  // örnek (ornek: true), il başına üniversite / program / kontenjan sayıları yine gerçek veriden.
   const satirlar = DOSYA_MOD ? null : await tumTablo(TABLOLAR.ilProfili.ad, TABLOLAR.ilProfili.sira).catch(() => null);
   if (!satirlar) {
     return ornek.ilProfilleri().map((il) => {
@@ -252,6 +323,7 @@ export async function ilProfilleriGetir(): Promise<IlProfili[]> {
         universiteSayisi: us.filter((u) => u.il === il.plaka).length,
         programSayisi: ilinkiler.length,
         kontenjan: ilinkiler.reduce((a, x) => a + x.kontenjan, 0),
+        ornek: true,
       };
     });
   }
@@ -260,16 +332,16 @@ export async function ilProfilleriGetir(): Promise<IlProfili[]> {
     const ilinkiler = ps.filter((x) => x.il === plaka);
     return {
       plaka,
-      ad: String(r.il_adi),
-      nufus: Number(r.nufus),
-      genc: Number(r.nufus_18_24),
-      gsyhKisi: Number(r.kisi_basi_gsyh),
-      segeSira: Number(r.sege_sira),
-      kiraArtis: Number(r.kira_yillik_degisim),
+      ad: adOku(r.il_adi),
+      nufus: sayiAl(r.nufus) ?? 0,
+      genc: sayiAl(r.nufus_18_24) ?? 0,
+      gsyhKisi: sayiAl(r.kisi_basi_gsyh) ?? 0,
+      segeSira: sayiAl(r.sege_sira) ?? 0,
+      kiraArtis: sayiAl(r.kira_yillik_degisim) ?? 0,
       universiteSayisi: us.filter((u) => u.il === plaka).length,
       programSayisi: ilinkiler.length,
       kontenjan: ilinkiler.reduce((a, x) => a + x.kontenjan, 0),
-      yayin: Number(r.yayin ?? 0),
+      yayin: sayiAl(r.yayin) ?? 0,
     };
   });
 }
@@ -328,4 +400,52 @@ export async function bolumDetayiGetir(slug: string): Promise<BolumDetay | null>
   const ozet = bolumOzetleri(programlar)[0];
   const istihdam = await bolumIstihdamGetir(ozet.ad);
   return { ...ozet, programlar, yillar, istihdam };
+}
+
+// ---------------------------------------------------------------------------
+// Netler
+
+/** Netlerin kolon adları ve ekranda görünen adları (sırası korunur). */
+export const NET_ALANLARI: { kolon: string; ad: string }[] = [
+  { kolon: 'tyt_trk_net', ad: 'TYT Türkçe' },
+  { kolon: 'tyt_sos_net', ad: 'TYT Sosyal' },
+  { kolon: 'tyt_mat_net', ad: 'TYT Matematik' },
+  { kolon: 'tyt_fen_net', ad: 'TYT Fen' },
+  { kolon: 'ayt_mat_net', ad: 'AYT Matematik' },
+  { kolon: 'ayt_fiz_net', ad: 'AYT Fizik' },
+  { kolon: 'ayt_kim_net', ad: 'AYT Kimya' },
+  { kolon: 'ayt_bio_net', ad: 'AYT Biyoloji' },
+  { kolon: 'ayt_tde_net', ad: 'AYT Edebiyat' },
+  { kolon: 'ayt_trh1_net', ad: 'AYT Tarih-1' },
+  { kolon: 'ayt_cog1_net', ad: 'AYT Coğrafya-1' },
+  { kolon: 'ayt_trh2_net', ad: 'AYT Tarih-2' },
+  { kolon: 'ayt_cog2_net', ad: 'AYT Coğrafya-2' },
+  { kolon: 'ayt_fel_net', ad: 'AYT Felsefe' },
+  { kolon: 'ayt_din_net', ad: 'AYT Din Kültürü' },
+  { kolon: 'ydt_ydil_net', ad: 'YDT Yabancı Dil' },
+];
+
+export interface NetYili {
+  yil: number;
+  obp: number | null;
+  /** kolon adı -> net (o yıl yoksa null) */
+  netler: Record<string, number | null>;
+}
+
+/**
+ * Bir programa yerleşenlerin yıllara göre ortalama netleri (eskiden yeniye).
+ * Örnek veride ve tablo henüz yoksa boş liste döner; sayfa o bölümü göstermez.
+ */
+export async function programNetleriGetir(id: number): Promise<NetYili[]> {
+  if (ORNEK_MOD || DOSYA_MOD) return [];
+  try {
+    const y = await tabloOku<Record<string, unknown>>(TABLOLAR.programNetleri.ad, { order_by: 'yil', filtre: { program_id: id } });
+    return y.data.map((r) => ({
+      yil: Number(r.yil),
+      obp: sayiAl(r.obp),
+      netler: Object.fromEntries(NET_ALANLARI.map((a) => [a.kolon, sayiAl(r[a.kolon])])),
+    }));
+  } catch {
+    return [];
+  }
 }

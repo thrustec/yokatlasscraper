@@ -93,11 +93,13 @@ function hist(pr){if(GERCEK_HIST)return GERCEK_HIST(pr);const r=rng(pr.id*31+7);
  * Kampüs koordinatı veritabanında henüz yok: yukarıdaki listede konumu olan üniversiteler oraya, diğerleri
  * il merkezinin çevresine yaklaşık konur (yaklasik: true) ve haritada km yazılmaz.
  * Kira, genç nüfus, öğrenci ve yayın sayıları dış veri gelene kadar örnek kalır. */
-const KAYNAK={gercek:false,sonYil:2026,bosToplam:0,bosEnCok:[]};
+// il: gerçek il profili (plaka -> {genc, kira (yıllık % artış), yayin}); dış veri yoksa null.
+const KAYNAK={gercek:false,sonYil:2026,bosToplam:0,bosEnCok:[],il:null};
 const kucuk=s=>String(s).toLocaleLowerCase('tr-TR');
 const KONUM={};Object.values(NM).forEach(l=>l.forEach(u=>{if(u[2]!=null)KONUM[kucuk(u[0])]=[u[2],u[3],u[4]||0]}));
-function gercekVeriyiYerlestir(ps,us,yillar){
-  KAYNAK.gercek=true;UNIS.length=0;PROGS.length=0;
+function gercekVeriyiYerlestir(ps,us,yillar,iller){
+  KAYNAK.gercek=true;
+  if(iller&&iller.length&&!iller.some(x=>x.ornek)){KAYNAK.il={};iller.forEach(x=>{KAYNAK.il[x.plaka]={genc:x.genc,kira:x.kiraArtis,yayin:x.yayin}})}UNIS.length=0;PROGS.length=0;
   const ui=new Map();
   us.slice().sort((a,b)=>a.ad.localeCompare(b.ad,'tr')).forEach(u=>{const c=ILM[u.il];if(!c)return;
     // Bilinen konum başka bir ildeyse (üniversitenin merkezi farklı kaydedilmişse) kullanılmaz.
@@ -105,7 +107,7 @@ function gercekVeriyiYerlestir(ps,us,yillar){
     if(Number.isFinite(u.lat)&&Number.isFinite(u.lon)){lat=u.lat;lon=u.lon}
     else if(k){lat=k[0];lon=k[1]}
     else{const r=rng(u.id),a=r()*6.283,d=0.015+r()*(u.il===34?0.14:0.05);lat=c[0]+Math.sin(a)*d;lon=c[1]+Math.cos(a)*d*1.3;yaklasik=true}
-    const o={id:UNIS.length,rid:u.id,p:u.il,name:u.ad,short:SHORT[u.ad]||shortOf(u.ad),tur:u.tur,v:u.tur==='Vakıf',lat,lon,pre:k?k[2]:0,yaklasik,kont:0,prog:0,bos:0,bolum:new Set()};
+    const o={id:UNIS.length,rid:u.id,p:u.il,name:u.ad,short:SHORT[u.ad]||shortOf(u.ad),tur:u.tur,v:u.tur==='Vakıf',lat,lon,pre:k?k[2]:0,yaklasik,kont:0,prog:0,bos:0,bolum:new Set(),pub:u.yayin||0};
     ui.set(u.id,o);UNIS.push(o)});
   const il={};GEO.forEach(g=>il[g.p]={kont:0,bos:0,prog:0});
   let toplam=0,sonYil=0;const bosl=[];

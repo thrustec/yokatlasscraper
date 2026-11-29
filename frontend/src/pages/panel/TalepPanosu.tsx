@@ -6,7 +6,7 @@ import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/G
 import { Kutucuk } from '../../components/Kutucuk';
 import type { ProgramOzet } from '../../data/tipler';
 import { sayi, t } from '../../i18n';
-import { IlSecici, PanoBasligi, PanoIskeleti, PuanTuruSecici, suz, TurSecici, usePanoVerisi, useSuzgecler, yuzde } from './ortak';
+import { IlSecici, isaretliYuzde, PanoBasligi, PanoIskeleti, PuanTuruSecici, suz, TurSecici, usePanoVerisi, useSuzgecler, yuzde } from './ortak';
 import { kaynakYazisi } from '../../lib/kaynak';
 
 /** Doluluk dilimleri: en doludan en boşa. */
@@ -17,6 +17,26 @@ const DILIMLER = [
   { ad: '%50–74 doldu', alt: 0.5, ust: 0.75 },
   { ad: 'Yarısından azı doldu', alt: -Infinity, ust: 0.5 },
 ];
+
+/** Kontenjanı her yıl dolmayan program (şartname §12.7, §32 "Demand"). */
+interface SurekliBos {
+  p: ProgramOzet;
+  /** Kontenjanı ve yerleşeni bilinen yıl sayısı */
+  yil: number;
+  /** Bu yılların hepsinde boş kalan yer toplamı */
+  bos: number;
+}
+
+/** Bir üniversitenin ilk ve son yıldaki toplam kontenjanı (yalnız iki yılda da kontenjanı bilinen programlar). */
+interface KontenjanArtisi {
+  id: number;
+  ad: string;
+  ilk: number;
+  son: number;
+  ilkYil: number;
+  sonYil: number;
+  oran: number;
+}
 
 interface Doluluk {
   p: ProgramOzet;
@@ -45,6 +65,35 @@ export function TalepPanosu() {
       })
       .sort((a, b) => b.bos - a.bos || a.oran - b.oran);
     const dilimler = DILIMLER.map((d) => ({ ...d, sayi: doluluk.filter((x) => x.oran >= d.alt && x.oran < d.ust).length }));
+
+    // Geçmiş kontenjan (ÖSYM) varsa: her yıl dolmayan programlar ve kontenjanı en çok artan üniversiteler.
+    // Bir yıl, kontenjanı bilinen ve yerleşme verisi olan (taban sırası ya da yerleşen) yıl sayılır.
+    const surekliBos: SurekliBos[] = [];
+    const uniler = new Map<number, KontenjanArtisi>();
+    let ilkYil = Infinity;
+    let sonYil = -Infinity;
+    for (const p of secili) {
+      const yl = (veri.yillar.get(p.id) ?? []).filter((y) => y.kontenjan !== null && (y.tabanSira !== null || y.yerlesen > 0));
+      if (yl.length >= 3 && yl.every((y) => y.yerlesen < (y.kontenjan as number))) {
+        surekliBos.push({ p, yil: yl.length, bos: yl.reduce((a, y) => a + ((y.kontenjan as number) - y.yerlesen), 0) });
+      }
+      const kont = (veri.yillar.get(p.id) ?? []).filter((y) => y.kontenjan !== null);
+      if (kont.length < 2) continue;
+      const a = kont[0];
+      const b = kont[kont.length - 1];
+      ilkYil = Math.min(ilkYil, a.yil);
+      sonYil = Math.max(sonYil, b.yil);
+      const u = uniler.get(p.universiteId) ?? { id: p.universiteId, ad: p.universiteKisa, ilk: 0, son: 0, ilkYil: a.yil, sonYil: b.yil, oran: 0 };
+      u.ilk += a.kontenjan as number;
+      u.son += b.kontenjan as number;
+      uniler.set(p.universiteId, u);
+    }
+    surekliBos.sort((a, b) => b.yil - a.yil || b.bos - a.bos);
+    // Küçük kontenjanlı okullarda yüzde yanıltıcı olmasın diye en az 100 kişilik başlangıç aranır.
+    const artis = [...uniler.values()]
+      .filter((u) => u.ilk >= 100 && u.son > u.ilk)
+      .map((u) => ({ ...u, oran: (u.son - u.ilk) / u.ilk }))
+      .sort((a, b) => b.oran - a.oran);
     return {
       secili,
       artan: degisim.filter((x) => x.oran < -0.03),
@@ -53,6 +102,11 @@ export function TalepPanosu() {
       dilimler,
       bosToplam: doluluk.reduce((a, x) => a + x.bos, 0),
       bosKalan: doluluk.filter((x) => x.bos > 0).length,
+      surekliBos,
+      artis,
+      gecmisVar: uniler.size > 0,
+      ilkYil,
+      sonYil,
     };
   }, [veri, s.pt, s.tur, s.il]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -110,7 +164,22 @@ export function TalepPanosu() {
               <BosListesi satirlar={sonuc.doluluk.filter((x) => x.bos > 0).slice(0, 6)} />
             </section>
           </div>
-          <p className="kaynak">{kaynakYazisi('YÖK Atlas')}</p>
+
+          {sonuc.gecmisVar && (
+            <div className="iki-sutun">
+              <section className="kart" aria-labelledby="tl-surekli">
+                <h2 id="tl-surekli">{t('Kontenjanını hiç dolduramayanlar')}</h2>
+                <p className="kart-alt">{t('Verisi olan her yılda yerleri boş kalan programlar (en az 3 yıl).')}</p>
+                <SurekliBosListesi satirlar={sonuc.surekliBos.slice(0, 6)} toplam={sonuc.surekliBos.length} />
+              </section>
+              <section className="kart" aria-labelledby="tl-artis">
+                <h2 id="tl-artis">{t('Kontenjanını en çok artıran üniversiteler')}</h2>
+                <p className="kart-alt">{t('{a} ile {b} arasında, iki yılda da kontenjanı bilinen programların toplamı.', { a: sonuc.ilkYil, b: sonuc.sonYil })}</p>
+                <ArtisListesi satirlar={sonuc.artis.slice(0, 8)} />
+              </section>
+            </div>
+          )}
+          <p className="kaynak">{kaynakYazisi(sonuc.gecmisVar ? 'YÖK Atlas, ÖSYM' : 'YÖK Atlas')}</p>
         </>
       )}
     </>
@@ -166,6 +235,57 @@ function BosListesi({ satirlar }: { satirlar: Doluluk[] }) {
           </span>
           <span className="dl-oran num">{yuzde(d.oran)}</span>
           <small>{t('{b} yer boş ({y} / {k} doldu)', { b: sayi(d.bos), y: sayi(d.yerlesen), k: sayi(d.kontenjan) })}</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SurekliBosListesi({ satirlar, toplam }: { satirlar: SurekliBos[]; toplam: number }) {
+  if (!satirlar.length) return <p className="liste-bos">{t('Her yıl boş kalan program yok.')}</p>;
+  const enCokBos = Math.max(...satirlar.map((d) => d.bos));
+  return (
+    <>
+      <ul className="doluluk-liste bos-liste">
+        {satirlar.map((d) => (
+          <li key={d.p.id}>
+            <Link className="dl-ad" to={`/program/${d.p.id}`}>
+              {t(d.p.ad)}
+              <small>
+                {d.p.universiteKisa} · {d.p.ilAd}
+              </small>
+            </Link>
+            <span className="dl-cubuk" aria-hidden="true">
+              <i style={{ width: yuzde(d.bos / Math.max(1, enCokBos)) }} />
+            </span>
+            <span className="dl-oran num">{t('{n}/{n} yıl', { n: d.yil })}</span>
+            <small>{t('Bu yıllarda toplam {b} yer boş kaldı.', { b: sayi(d.bos) })}</small>
+          </li>
+        ))}
+      </ul>
+      <p className="bos-yer">
+        <b className="num">{sayi(toplam)}</b>
+        <span>{t('program her yıl boş yerle kapandı')}</span>
+      </p>
+    </>
+  );
+}
+
+function ArtisListesi({ satirlar }: { satirlar: KontenjanArtisi[] }) {
+  if (!satirlar.length) return <p className="liste-bos">{t('Kontenjanı artan üniversite yok.')}</p>;
+  const enCok = Math.max(...satirlar.map((u) => u.oran));
+  return (
+    <ul className="doluluk-liste bos-liste">
+      {satirlar.map((u) => (
+        <li key={u.id}>
+          <Link className="dl-ad" to={`/universite/${u.id}`}>
+            {u.ad}
+          </Link>
+          <span className="dl-cubuk" aria-hidden="true">
+            <i style={{ width: yuzde(u.oran / Math.max(0.01, enCok)) }} />
+          </span>
+          <span className="dl-oran num">{isaretliYuzde(u.oran)}</span>
+          <small>{t('{a} kişiden {b} kişiye', { a: sayi(u.ilk), b: sayi(u.son) })}</small>
         </li>
       ))}
     </ul>

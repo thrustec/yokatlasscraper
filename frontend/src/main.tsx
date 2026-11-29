@@ -18,6 +18,9 @@ if (hafizada) {
   }
 }
 
+// Veri isteklerini sayfa kodu inerken başlat.
+void import('./api/katalog').then((k) => k.onYukle(hafizada ? ilkYol : window.location.pathname));
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {hafizada ? (

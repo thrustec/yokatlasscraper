@@ -99,6 +99,8 @@ export interface IlProfili {
   kontenjan: number;
   /** Bir yıldaki yayın (OpenAlex, ildeki üniversitelerin toplamı) */
   yayin: number;
+  /** Dış veri tablosu okunamadıysa true: nüfus, gelir, kira ve yayın örnek */
+  ornek?: boolean;
 }
 
 /** Bir bölümün mezunlarının iş durumu (TÜİK, Yükseköğretim Mezunları İşgücü İstatistikleri). */

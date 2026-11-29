@@ -185,7 +185,7 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
           </Link>
         </div>
         <p className="kaynak">
-          {ORNEK_MOD ? kaynakYazisi('YÖK Atlas, OpenAlex') : kaynakYazisi('YÖK Atlas')}
+          {ORNEK_MOD || u.yayin > 0 ? kaynakYazisi('YÖK Atlas, OpenAlex') : kaynakYazisi('YÖK Atlas')}
           {TANITIM[u.ad] && ` ${t('Tanıtım: üniversitenin web sitesi.')}`}
         </p>
       </main>

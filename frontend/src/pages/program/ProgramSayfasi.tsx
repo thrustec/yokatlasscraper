@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { programDetayiGetir, programlariGetir, tumYillariGetir } from '../../api/katalog';
+import { NET_ALANLARI, programDetayiGetir, programlariGetir, programNetleriGetir, tumYillariGetir } from '../../api/katalog';
 import { dolmadiSerisi, eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { SayfaBulunamadi, SayfaHatasi, SayfaYukleniyor } from '../../components/Durum';
 import { Ikon } from '../../components/Ikon';
@@ -10,7 +10,7 @@ import { SiteBasligi } from '../../components/SiteBasligi';
 import { PT_ADI } from '../../data/sabitler';
 import type { ProgramDetay } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { puanYaz, sayi, t } from '../../i18n';
+import { puanYaz, sayi, t, YEREL } from '../../i18n';
 import { bolumSlug } from '../../lib/bolumler';
 import { degisimOrani, doluSayilar, dolulukOrani, siraFarki } from '../../lib/sira';
 import { kaynakYazisi } from '../../lib/kaynak';
@@ -161,7 +161,7 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
                   <td>{y.yil}</td>
                   <td className="sag num">{sayi(y.kontenjan)}</td>
                   <td className="sag num">{sayi(y.yerlesen)}</td>
-                  <td className="sag num">{y.kontenjan ? `${Math.round((y.yerlesen / y.kontenjan) * 100)}%` : '–'}</td>
+                  <td className="sag num">{y.kontenjan ? `${Math.round(Math.min(1, y.yerlesen / y.kontenjan) * 100)}%` : '–'}</td>
                   <td className="sag num">{sayi(y.tabanSira)}</td>
                   <td className="sag num">{puanYaz(y.tabanPuan)}</td>
                 </tr>
@@ -169,6 +169,8 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
             </tbody>
           </table>
         </section>
+
+        <NetKarti id={p.id} />
 
         <Kilitli baslik={t('Bu programı nasıl okumalı?')} aciklama={t('Programı Türkiye’deki aynı bölümlerle karşılaştıran yorumumuz giriş yapınca açılır.')}>
           <ProgramYorumu p={p} />
@@ -522,4 +524,57 @@ function ortanca(l: number[]): number {
   const s = [...l].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+/** Yerleşenlerin ortalama netleri (YÖK Atlas). Veri yoksa hiçbir şey göstermez. */
+function NetKarti({ id }: { id: number }) {
+  const { veri } = useVeri(() => programNetleriGetir(id), [id]);
+  if (!veri || !veri.length) return null;
+  // Yalnız en az bir yılda değeri olan dersler (programın puan türüne göre değişir).
+  const alanlar = NET_ALANLARI.filter((a) => veri.some((y) => y.netler[a.kolon] !== null));
+  if (!alanlar.length) return null;
+  const netYaz = (v: number | null) => (v === null ? '–' : v.toLocaleString(YEREL, { maximumFractionDigits: 2 }));
+  return (
+    <section className="kart" aria-labelledby="net-baslik">
+      <h2 id="net-baslik">{t('Yerleşenlerin ortalama netleri')}</h2>
+      <p className="kart-alt">{t('Bu programa yerleşen öğrencilerin derslere göre ortalama net sayısı.')}</p>
+      <div className="tablo-kap">
+        <table className="tablo kucuk-tablo">
+          <caption className="gizli">{t('Yerleşenlerin ortalama netleri')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('Ders')}</th>
+              {veri.map((y) => (
+                <th key={y.yil} scope="col" className="sag">
+                  {y.yil}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {alanlar.map((a) => (
+              <tr key={a.kolon}>
+                <th scope="row">{t(a.ad)}</th>
+                {veri.map((y) => (
+                  <td key={y.yil} className="sag num">
+                    {netYaz(y.netler[a.kolon])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {veri.some((y) => y.obp !== null) && (
+              <tr>
+                <th scope="row">{t('Ortaöğretim başarı puanı (OBP)')}</th>
+                {veri.map((y) => (
+                  <td key={y.yil} className="sag num">
+                    {netYaz(y.obp)}
+                  </td>
+                ))}
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }

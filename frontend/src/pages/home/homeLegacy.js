@@ -26,8 +26,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const pad2=n=>String(n).padStart(2,'0');
 document.querySelector('.app').classList.add('js');
 // Gerçek modda program verisi YÖK Atlas'tan; dış veriyle çizilen yerler (kira, nüfus, yayın) örnek olarak işaretlenir.
-if(KAYNAK.gercek){const cn=$('.cnote');if(cn)cn.textContent=_t('Kaynak: YÖK Atlas. Öğrenci, yayın ve kira sayıları dış veri gelince eklenecek.');
-  const eski=_t('Sayfadaki sayılar örnektir.'),yeni=esc(_t('Program verileri YÖK Atlas’tan; nüfus, kira ve yayın sayıları şimdilik örnek.'));
+if(KAYNAK.gercek){const cn=$('.cnote');if(cn)cn.textContent=KAYNAK.il?_t('Kaynak: YÖK Atlas, TÜİK, TCMB EVDS, OpenAlex.'):_t('Kaynak: YÖK Atlas. Öğrenci, yayın ve kira sayıları dış veri gelince eklenecek.');
+  const eski=_t('Sayfadaki sayılar örnektir.'),yeni=esc(KAYNAK.il?_t('Program verileri YÖK Atlas’tan; nüfus TÜİK, kira TCMB EVDS, yayın OpenAlex.'):_t('Program verileri YÖK Atlas’tan; nüfus, kira ve yayın sayıları şimdilik örnek.'));
   $$('.fgrid p').forEach(p=>{if(p.innerHTML.includes(eski))p.innerHTML=p.innerHTML.split(eski).join(yeni)})}
 
 
@@ -55,6 +55,10 @@ const CITY={};ALL.forEach(pd=>{const p=pd.p,r=rng(p*977+3);const us=UNIS.filter(
   // Gerçek modda kontenjan, boş kalan yer ve program sayısı veritabanından (sırası olmayan programlar dahil).
   const G=KAYNAK.gercek,gk=G?pd.kont:kont,gb=G?pd.bos:Math.round(kont*(1-rate));
   CITY[p]={uni:us.length,vakif:us.filter(u=>u.v).length,prog:G?pd.nProg:ps.length,kont:gk,rate:G?(gk?1-gb/gk:1):rate,bos:gb,kira,genc:Math.round(POP[p]||(22+r()*55+us.length*6))}});
+// Gerçek il profili varsa: genç nüfus (bin kişi), yıllık kira artışı (%) ve yayın veritabanından.
+// 18–24 yaş nüfusu veritabanında yoksa (0) genç nüfus örnek kalır.
+const GENC_GERCEK=!!KAYNAK.il&&Object.values(KAYNAK.il).some(g=>g.genc>0);
+if(KAYNAK.il)Object.keys(CITY).forEach(p=>{const g=KAYNAK.il[p];if(!g)return;Object.assign(CITY[p],{kira:g.kira,yayin:g.yayin});if(GENC_GERCEK)CITY[p].genc=Math.round(g.genc/1000)});
 const LI={
  uni:'<path d="M3.5 9.5L12 4.5l8.5 5"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8M4 19.5h16"/>',
  seat:'<path d="M7 11V6.5A2.5 2.5 0 0 1 9.5 4h5A2.5 2.5 0 0 1 17 6.5V11"/><path d="M4.5 11h15v4h-15zM7 15v5M17 15v5"/>',
@@ -76,7 +80,10 @@ const LENS=[
  {k:'genc',t:_t('Genç nüfus'),q:_t('18-24 yaş en çok nerede?'),ic:'people',v:p=>CITY[p].genc,u:_t('bin genç (18-24 yaş)'),src:'TÜİK',lab:v=>_t('{n} bin',{n:fmt(v)})},
  {k:'yayin',t:_t('Bilimsel yayın'),q:_t('Araştırma nerede güçlü?'),ic:'book',v:p=>pubOf(p),u:_t('yayın (bir yılda)'),src:'OpenAlex',bld:()=>true}
 ];
-if(KAYNAK.gercek)LENS.forEach(L=>{if(['kira','genc','yayin'].includes(L.k))L.src=_t('{s} (örnek veri)',{s:L.src})});
+if(KAYNAK.il){Object.assign(LENS.find(l=>l.k==='kira'),{t:_t('Kira artışı'),q:_t('Öğrenci evi nereye pahalılaşıyor?'),u:_t('% yıllık kira artışı (bölge)'),lab:v=>'%'+fmt(Math.round(v))});
+  LENS.find(l=>l.k==='yayin').v=p=>CITY[p].yayin||0;
+  if(!GENC_GERCEK){const L=LENS.find(l=>l.k==='genc');L.src=_t('{s} (örnek veri)',{s:L.src})}}
+else if(KAYNAK.gercek)LENS.forEach(L=>{if(['kira','genc','yayin'].includes(L.k))L.src=_t('{s} (örnek veri)',{s:L.src})});
 let PUBC=null;const pubOf=p=>(PUBC||(PUBC=(()=>{const o={};UNIS.forEach(u=>o[u.p]=(o[u.p]||0)+uniInfo(u).pub);return o})()))[p]||0;
 
 /* ---------------- durum ---------------- */
@@ -253,7 +260,7 @@ const mainMap=MAPS.create($('#stage'),{ambient:true,label:_t('Türkiye haritası
   region:(w,h)=>w<600?[6,26,w-6,h-6]:[14,44,w-14,h-14]});allMaps.push(mainMap);
 function legendHTML(L,vals){const vs=Object.values(vals);if(!vs.length)return `<b>${esc(L.t)}</b><span class="lg-e">${_t('Bu seçimde program yok.')}</span>`;
   const lo=Math.min(...vs),hi=Math.max(...vs),f=v=>L.lab?L.lab(v):fmt(v);
-  return `<b>${esc(L.u.charAt(0).toUpperCase()+L.u.slice(1))}</b><span class="ramp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="ends"><span>${f(lo)}</span><span>${f(hi)}</span></span><small>${_t('Yüksek ve koyu şehir = daha çok. Kaynak: {src}, örnek veri.',{src:L.src})}</small>`}
+  return `<b>${esc(L.u.charAt(0).toUpperCase()+L.u.slice(1))}</b><span class="ramp" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="ends"><span>${f(lo)}</span><span>${f(hi)}</span></span><small>${KAYNAK.gercek?_t('Yüksek ve koyu şehir = daha çok. Kaynak: {src}.',{src:L.src}):_t('Yüksek ve koyu şehir = daha çok. Kaynak: {src}, örnek veri.',{src:L.src})}</small>`}
 function showLens(){const L=curLens();const vals=valsOf(L);mainMap.setData({vals,hk:L.hk,lab:L.lab,top:5,bld:L.bld||null});$('#legend').innerHTML=legendHTML(L,vals);renderLenses()}
 $('#lenses').addEventListener('click',e=>{if(e.target.closest('[data-x]')){clearBol();return}const b=e.target.closest('[data-l]');if(!b)return;state.lens=b.dataset.l;showLens()});
 $('#lenses').addEventListener('keydown',e=>{if(e.target.matches('[data-x]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();clearBol()}});
@@ -350,7 +357,7 @@ function renderCityPanel(p,L,filter){const c=CITY[p],pd=P[p],info=cityInfo(p,fil
   $('#cpanel').innerHTML=`<button type="button" class="cp-back" id="cpBack">${_t('← Türkiye haritasına dön')}</button>
    <div class="cp-h"><span class="plate">${_t('Plaka {n}',{n:pad2(p)})}</span><h3 id="cpT" tabindex="-1">${esc(pd.n)}</h3></div>
    <div class="stats"><div><b class="num">${c.uni}</b>${_t('üniversite')}</div><div><b class="num">${fmt(c.prog)}</b>${_t('program')}</div><div><b class="num">${third[0]}</b>${esc(third[1])}</div></div>
-   <p class="cp-prof"><span>${li('home')}${_t('Kira yaklaşık')} <b class="num">${fmt(c.kira)} TL</b></span><span>${li('people')}<b class="num">${_t('{n} bin',{n:fmt(c.genc)})}</b> ${_t('genç')}</span>${KAYNAK.gercek?`<small>${_t('Kira ve nüfus örnek veri.')}</small>`:''}</p>
+   <p class="cp-prof"><span>${li('home')}${KAYNAK.il?`${_t('Kira artışı yıllık')} <b class="num">%${fmt(Math.round(c.kira))}</b>`:`${_t('Kira yaklaşık')} <b class="num">${fmt(c.kira)} TL</b>`}</span><span>${li('people')}<b class="num">${_t('{n} bin',{n:fmt(c.genc)})}</b> ${_t('genç')}</span>${KAYNAK.il?`<small>${GENC_GERCEK?_t('Nüfus ve kira: TÜİK, TCMB EVDS.'):_t('Kira: TCMB EVDS. Genç nüfus örnek veri.')}</small>`:KAYNAK.gercek?`<small>${_t('Kira ve nüfus örnek veri.')}</small>`:''}</p>
    ${filter&&UNIS.some(u=>u.p===p&&filter(u))?`<p class="cp-f">${_t('Haritada yalnızca {b} okutan üniversiteler var.',{b:esc(L.t)})}</p>`:''}
    <ul class="ulist">${info.pins.map(q=>`<li><button type="button" data-u="${q.id}"><i class="${q.v?'v':''}"></i><span>${esc(q.name)}<small>${q.v?_t('Vakıf'):_t('Devlet')}</small></span><span class="k num">${q.km==null?'':q.km<1?'<1 km':fmt(q.km)+' km'}</span><span class="ar" aria-hidden="true">›</span></button></li>`).join('')}</ul>
    <div class="acts"><button class="btn pri" type="button" id="cityList">${_t('Bu şehrin programları')}</button><a class="btn alt" href="#pano-city">${_t('Şehir panosu')}</a></div>`;
@@ -576,6 +583,11 @@ if(KAYNAK.gercek){const kis=s=>s.length>17?s.slice(0,16)+'…':s;
   const enUcret=Object.values(ucr).sort((a,b)=>b[1]-a[1]).slice(0,5);
   if(enUcret.length)Object.assign(PANOS.ucret,{g:true,l:_t('{y} ücretleri',{y:KAYNAK.sonYil}),f:()=>svgBars(enUcret,' TL')});
   PANOS.prog.g=true;
+  // Yayın (OpenAlex) ve il profili (TÜİK) veritabanındaysa bu kartlar da gerçek.
+  const yay=UNIS.filter(u=>u.pub>0).sort((a,b)=>b.pub-a.pub);
+  if(yay.length>=5){Object.assign(PANOS.unis,{g:true,l:_t('Yayın sayısı en çok olanlar'),f:()=>svgBars(yay.slice(0,5).map(u=>[kis(u.short),u.pub]),' '+_t('yayın'))});
+    Object.assign(PANOS.cmpu,{g:true,f:()=>svgBars(yay.slice(0,2).map(u=>[kis(u.short),u.pub]),' '+_t('yayın'))})}
+  if(GENC_GERCEK)Object.assign(PANOS.city,{g:true,f:()=>svgBars(tops(p=>CITY[p.p].genc,5).map(p=>[p.n,CITY[p.p].genc]),' '+_t('bin genç'))});
   if(ZOR.length){const o=ZOR[0],r=hist(o.x).map((v,i)=>[String(Y0+i),v]).filter(x=>x[1]!=null);
     Object.assign(PANOS.trend,{g:true,l:`${UNIS[o.x.u].short} · ${_t(o.x.n)}`,f:()=>svgBars(r,_t('. sıra'))})}
   const bm=PROGS.filter(x=>x.n==='Bilgisayar Mühendisliği'&&!x.v).sort((a,b)=>a.tb-b.tb);

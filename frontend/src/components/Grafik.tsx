@@ -1,17 +1,11 @@
 /*
  * ECharts sarmalayıcı. Yalnız kullanılan grafik türleri yüklenir (paket küçük kalsın).
+ * ECharts'ın kendisi (grafikMotoru.ts) ilk grafik çizilirken ayrı olarak iner; sayfanın yazıları beklemez.
  * Renkler tema jetonlarından okunur; tema değişince grafik yeniden çizilir.
  */
-import { BarChart, LineChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
-import * as echarts from 'echarts/core';
-import type { EChartsCoreOption } from 'echarts/core';
-import { LabelLayout } from 'echarts/features';
-import { CanvasRenderer } from 'echarts/renderers';
+import type { ECharts, EChartsCoreOption } from 'echarts/core';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-
-echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, LabelLayout, CanvasRenderer]);
 
 export interface Renkler {
   ink: string;
@@ -127,18 +121,29 @@ export const eksenStili = (r: Renkler) => ({
 
 export function Grafik({ ayarlar, yukseklik = 260, etiket }: { ayarlar: EChartsCoreOption; yukseklik?: number; etiket: string }) {
   const kutu = useRef<HTMLDivElement>(null);
-  const grafik = useRef<echarts.ECharts | null>(null);
+  const grafik = useRef<ECharts | null>(null);
+  const sonAyarlar = useRef(ayarlar);
+  sonAyarlar.current = ayarlar;
 
   useEffect(() => {
-    if (!kutu.current) return;
-    const g = echarts.init(kutu.current, undefined, { renderer: 'canvas' });
-    grafik.current = g;
-    const ro = new ResizeObserver(() => g.resize());
-    ro.observe(kutu.current);
+    let bitti = false;
+    let temizle = () => {};
+    void import('./grafikMotoru').then(({ echarts }) => {
+      if (bitti || !kutu.current) return;
+      const g = echarts.init(kutu.current, undefined, { renderer: 'canvas' });
+      grafik.current = g;
+      g.setOption(sonAyarlar.current, true);
+      const ro = new ResizeObserver(() => g.resize());
+      ro.observe(kutu.current);
+      temizle = () => {
+        ro.disconnect();
+        g.dispose();
+        grafik.current = null;
+      };
+    });
     return () => {
-      ro.disconnect();
-      g.dispose();
-      grafik.current = null;
+      bitti = true;
+      temizle();
     };
   }, []);
 

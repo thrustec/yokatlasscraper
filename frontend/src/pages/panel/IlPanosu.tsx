@@ -1,3 +1,4 @@
+import { ORNEK_MOD } from '../../api/ayarlar';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ilProfilleriGetir, universiteDetayiGetir, universiteleriGetir } from '../../api/katalog';
@@ -31,7 +32,8 @@ const OLCULER: Olcu[] = [
 ];
 
 /** 1000 gence (18–24) düşen kontenjan: şehirde okumak için yer bolluğu. */
-const yerOrani = (x: IlProfili) => (x.kontenjan / Math.max(1, x.genc)) * 1000;
+// 18–24 yaş nüfusu bilinmiyorsa (0) oran hesaplanmaz.
+const yerOrani = (x: IlProfili) => (x.genc > 0 ? (x.kontenjan / x.genc) * 1000 : 0);
 
 /** /panel/il — bir ilin dış verileri, 81 il içindeki yeri ve üniversiteleri. */
 export function IlPanosu() {
@@ -93,7 +95,7 @@ export function IlPanosu() {
                   <span className="kutucuk-ikon">
                     <Ikon ad={o.ikon} />
                   </span>
-                  <b className="num">{o.yaz(o.deger(il))}</b>
+                  <b className="num">{o.deger(il) > 0 ? o.yaz(o.deger(il)) : '–'}</b>
                   <span>{t(o.ad)}</span>
                   <small>
                     <span className={`il-sira${sira <= 10 ? ' il-sira-ilk' : ''}`}>{t('81 il içinde {n}.', { n: sira })}</span>
@@ -108,7 +110,11 @@ export function IlPanosu() {
             <section className="kart" aria-labelledby="il-yer">
               <h2 id="il-yer">{t('Gençlere düşen kontenjan')}</h2>
               <p className="kart-alt">{t('Her 1.000 genç (18–24 yaş) için üniversitelerdeki yer. İlk 10 il ve seçtiğin il.')}</p>
-              <YerGrafigi iller={iller} secili={il} />
+              {iller.some((x) => x.genc > 0) ? (
+                <YerGrafigi iller={iller} secili={il} />
+              ) : (
+                <p className="kart-alt">{t('18–24 yaş nüfusu henüz veritabanında yok.')}</p>
+              )}
             </section>
             <section className="kart" aria-labelledby="il-uni">
               <h2 id="il-uni">{t('{il} üniversiteleri', { il: il.ad })}</h2>
@@ -163,7 +169,7 @@ export function IlPanosu() {
             </Link>
           </div>
           <p className="kaynak">
-            {t('Kaynak: TÜİK (nüfus, il GSYH), SEGE-2022, TCMB EVDS (kira endeksi, bölge düzeyi), OpenAlex, YÖK Atlas. Dış veriler şimdilik örnektir.')}
+            {t('Kaynak: TÜİK (nüfus, il GSYH), SEGE-2022, TCMB EVDS (kira endeksi, bölge düzeyi), OpenAlex, YÖK Atlas.')}{ORNEK_MOD || iller?.some((x) => x.ornek) ? ' ' + t('Dış veriler şimdilik örnektir.') : ''}
           </p>
         </>
       )}

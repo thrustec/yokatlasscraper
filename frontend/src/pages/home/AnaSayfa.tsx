@@ -7,7 +7,7 @@ import { DIL, sayi, t } from '../../i18n';
 import markup from './homeMarkup.html?raw';
 import { initHome } from './homeLegacy.js';
 import { ORNEK_MOD } from '../../api/ayarlar';
-import { programlariGetir, tumYillariGetir, universiteleriGetir } from '../../api/katalog';
+import { ilProfilleriGetir, programlariGetir, tumYillariGetir, universiteleriGetir } from '../../api/katalog';
 import { gercekVeriyiYerlestir } from '../../data/ornek/uret.js';
 
 // İşaretlemedeki {{Türkçe metin}} parçaları seçili dile çevrilir; {{@...}} parçaları aşağıdaki özel değerlerdir.
@@ -43,9 +43,15 @@ export function AnaSayfa({ aktif }: { aktif: boolean }) {
       // Veri gelmezse sayfa örnek veriyle açılır ve kendi metinleri "örnek" der.
       if (!ORNEK_MOD) {
         try {
-          const [ps, us, yillar] = await Promise.all([programlariGetir(), universiteleriGetir(), tumYillariGetir()]);
+          // İl profili (dış veri) gelmezse yalnız o kısımlar örnek kalır.
+          const [ps, us, yillar, iller] = await Promise.all([
+            programlariGetir(),
+            universiteleriGetir(),
+            tumYillariGetir(),
+            ilProfilleriGetir().catch(() => []),
+          ]);
           if (iptal) return;
-          gercekVeriyiYerlestir(ps, us, yillar);
+          gercekVeriyiYerlestir(ps, us, yillar, iller);
         } catch (e) {
           console.warn('Ana sayfa verisi yüklenemedi, örnek veri gösteriliyor.', e);
         }
