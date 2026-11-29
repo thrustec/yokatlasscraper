@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ÜniRota</title>
+<meta name="description" content="Türkiye haritasında üniversiteleri, bölümleri ve şehirleri keşfet. Bir konu seç, şehirler yükselsin; bir şehre dokun, kampüslerini gör.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%233448D8'/%3E%3Cpath d='M11 25L37 13L30 36L24 29Z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<script>
+  // Tema sayfa çizilmeden önce uygulansın diye burada (yanıp sönmeyi önler).
+  try { var t = null; try { t = localStorage.getItem('unirota-tema'); } catch (e) {} if (!t) { try { t = sessionStorage.getItem('unirota-tema'); } catch (e) {} }
+        if (t) document.documentElement.dataset.theme = t;
+        var d = localStorage.getItem('unirota-dil'); if (d) document.documentElement.lang = d; } catch (e) {}
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
