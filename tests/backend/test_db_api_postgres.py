@@ -58,15 +58,18 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         CREATE VIEW analytics.api_test_view AS SELECT * FROM analytics.api_test_catalog;
         CREATE MATERIALIZED VIEW analytics.api_test_materialized AS SELECT * FROM analytics.api_test_catalog;
         CREATE TABLE analytics.api_test_empty (id integer);''')
-        cls.admin.execute((MIGRATIONS / '008_data_api_roles.sql').read_text())
-        cls.passwords = {role: secrets.token_urlsafe(24) for role in ('atlas_raw_writer', 'atlas_analytics_reader')}
+        for name in ('008_data_api_roles.sql', '009_api_runtime_roles.sql'):
+            cls.admin.execute((MIGRATIONS / name).read_text())
+        cls.admin.execute('''GRANT SELECT (id) ON raw.api_test_types TO atlas_scraper;
+            GRANT SELECT (left_id, right_id) ON raw.api_test_composite TO atlas_scraper;''')
+        cls.passwords = {role: secrets.token_urlsafe(24) for role in ('atlas_scraper', 'atlas_publisher')}
         for role, password in cls.passwords.items():
             cls.admin.execute(sql.SQL('ALTER ROLE {} PASSWORD {}').format(sql.Identifier(role), sql.Literal(password)))
         cls.config = {
             'PGHOST': cls.admin.info.host, 'PGPORT': str(cls.admin.info.port),
             'PGDATABASE': cls.admin.info.dbname, 'DB_WRITE_API_KEY': 'integration-write-key',
-            'ATLAS_RAW_WRITER_PASSWORD': cls.passwords['atlas_raw_writer'],
-            'ATLAS_ANALYTICS_READER_PASSWORD': cls.passwords['atlas_analytics_reader'],
+            'ATLAS_SCRAPER_PASSWORD': cls.passwords['atlas_scraper'],
+            'ATLAS_PUBLISHER_PASSWORD': cls.passwords['atlas_publisher'],
         }
         cls.client = TestClient(app)
         cls.addClassCleanup(cls.client.close)
@@ -124,7 +127,9 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         return {'natural_key': secrets.token_hex(8), 'score': 4.419, **overrides}
 
     def read(self, table='api_test_catalog', **params):
-        return self.client.get('/api/db/read', params={'table': table, 'order_by': 'id', **params})
+        # These tests isolate DB types and permissions. Site tests cover session enforcement.
+        with patch('backend.main.require_user'):
+            return self.client.get('/api/db/read', params={'table': table, 'order_by': 'id', **params})
 
     def role_connection(self, role):
         conn = psycopg.connect(host=self.admin.info.host, port=self.admin.info.port,
@@ -244,8 +249,8 @@ class PostgreSQLDataAPITests(unittest.TestCase):
             self.assertEqual(self.read(**params).status_code, 422)
 
     def test_roles_cannot_cross_schemas_or_change_existing_data(self):
-        writer = self.role_connection('atlas_raw_writer')
-        reader = self.role_connection('atlas_analytics_reader')
+        writer = self.role_connection('atlas_scraper')
+        reader = self.role_connection('atlas_publisher')
         self.assertEqual(reader.execute('SHOW default_transaction_read_only').fetchone()[0], 'on')
         for conn, statement in (
             (writer, 'SELECT payload FROM raw.api_responses'),
@@ -266,10 +271,11 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         with self.assertRaises(psycopg.errors.InsufficientPrivilege):
             reader.execute('INSERT INTO analytics.api_test_catalog(id) VALUES (99)')
         self.assertEqual(self.admin.execute('''SELECT count(*) FROM pg_auth_members
-            WHERE member IN ('atlas_raw_writer'::regrole,'atlas_analytics_reader'::regrole)''').fetchone()[0], 0)
+            WHERE member IN ('atlas_scraper'::regrole,'atlas_publisher'::regrole)''').fetchone()[0], 0)
 
     def test_reapplying_migration_preserves_bot_grants_and_future_analytics_access(self):
-        self.admin.execute((MIGRATIONS / '008_data_api_roles.sql').read_text())
+        for name in ('008_data_api_roles.sql', '009_api_runtime_roles.sql'):
+            self.admin.execute((MIGRATIONS / name).read_text())
         self.assertEqual(self.permissions(), self.legacy_permissions)
         for owner in ('atlas_owner', 'atlas_analytics'):
             with self.admin.transaction():

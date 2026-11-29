@@ -57,22 +57,26 @@ def json_text(value) -> str:
     return json.dumps(value, allow_nan=False)
 
 
-@contextmanager
-def connection(*, write: bool = False):
-    role = "atlas_raw_writer" if write else "atlas_analytics_reader"
-    password = CONFIG.get("ATLAS_RAW_WRITER_PASSWORD" if write else "ATLAS_ANALYTICS_READER_PASSWORD")
+def connect(role: str, *, read_only: bool) -> psycopg.Connection:
+    password = CONFIG.get(f"{role.upper()}_PASSWORD")
     if not password or password.startswith("REPLACE_"):
         raise HTTPException(status_code=503, detail="Veri API veritabanı yapılandırması eksik.")
+    return psycopg.connect(
+        host=CONFIG.get("PGHOST") or "127.0.0.1",
+        port=int(CONFIG.get("PGPORT") or CONFIG.get("POSTGRES_PORT") or 5433),
+        dbname=CONFIG.get("PGDATABASE") or "yokatlas_intelligence",
+        user=role, password=password, connect_timeout=3,
+        options=("-c statement_timeout=5000 -c lock_timeout=3000 -c search_path=pg_catalog"
+                 + (" -c default_transaction_read_only=on" if read_only else "")),
+        row_factory=dict_row,
+    )
+
+
+@contextmanager
+def connection(*, write: bool = False):
+    role = "atlas_scraper" if write else "atlas_publisher"
     try:
-        with psycopg.connect(
-            host=CONFIG.get("PGHOST") or "127.0.0.1",
-            port=int(CONFIG.get("PGPORT") or CONFIG.get("POSTGRES_PORT") or 5433),
-            dbname=CONFIG.get("PGDATABASE") or "yokatlas_intelligence",
-            user=role, password=password, connect_timeout=3,
-            options=("-c statement_timeout=5000 -c lock_timeout=3000 -c search_path=pg_catalog"
-                     + ("" if write else " -c default_transaction_read_only=on")),
-            row_factory=dict_row,
-        ) as conn:
+        with connect(role, read_only=not write) as conn:
             yield conn
     except (psycopg.errors.UniqueViolation, psycopg.errors.ForeignKeyViolation):
         raise HTTPException(status_code=409, detail="Kayıt benzersizlik veya ilişki kısıtına uymuyor.") from None

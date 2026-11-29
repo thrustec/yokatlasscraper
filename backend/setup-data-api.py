@@ -14,7 +14,8 @@ def main():
     if not env_path.is_file():
         raise SystemExit("Önce .env ve PostgreSQL kurulumunu tamamlayın.")
     config = {**dotenv_values(env_path), **os.environ}
-    for name in ("ATLAS_RAW_WRITER_PASSWORD", "ATLAS_ANALYTICS_READER_PASSWORD", "DB_WRITE_API_KEY"):
+    roles = (("atlas_scraper", "ATLAS_SCRAPER_PASSWORD"), ("atlas_publisher", "ATLAS_PUBLISHER_PASSWORD"))
+    for name in ("DB_WRITE_API_KEY", *(key for _, key in roles)):
         if not config.get(name) or config[name].startswith("REPLACE_"):
             config[name] = secrets.token_urlsafe(32)
             set_key(env_path, name, config[name], quote_mode="always")
@@ -26,9 +27,10 @@ def main():
         dbname=config.get("PGDATABASE") or "yokatlas_intelligence", user="atlas_owner",
         password=config.get("POSTGRES_ADMIN_PASSWORD"), connect_timeout=5,
     ) as conn:
-        conn.execute((repo / "database/migrations/008_data_api_roles.sql").read_text(encoding="utf-8"))
-        for role, key in (("atlas_raw_writer", "ATLAS_RAW_WRITER_PASSWORD"),
-                          ("atlas_analytics_reader", "ATLAS_ANALYTICS_READER_PASSWORD")):
+        migrations = repo / "database/migrations"
+        for name in ("008_data_api_roles.sql", "009_api_runtime_roles.sql", "010_yokatlas_raw_batches.sql"):
+            conn.execute((migrations / name).read_text(encoding="utf-8"))
+        for role, key in roles:
             conn.execute(sql.SQL("ALTER ROLE {} PASSWORD {}").format(
                 sql.Identifier(role), sql.Literal(config[key]),
             ))

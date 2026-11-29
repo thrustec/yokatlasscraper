@@ -10,24 +10,44 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend import db
+from backend.auth import SESSION_COOKIE, allowed_origins, require_user, router as auth_router
+from backend.site_analysis import router as analysis_router
+from backend.site_catalog import MAX_PAGE_SIZE, router as catalog_router
 from backend.tuik_admin import router as tuik_admin_router
+from backend.yokatlas_raw import router as yokatlas_raw_router
 
 
 Name = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=63)]
+SITE_CATALOG_TABLES = frozenset({
+    "site_programlar_v1", "site_universiteler_v1", "site_program_yillari_v1",
+    "site_bolum_istihdam_v1", "site_universite_tanitim_v1",
+})
+PUBLIC_ANALYTICS_TABLES = SITE_CATALOG_TABLES | {
+    "programlar", "universiteler", "program_yillari", "universite_tanitim", "program_catalog",
+}
+SITE_READ_TABLES = SITE_CATALOG_TABLES | {"site_il_profili_v1"}
 
 app = FastAPI(
     title="YÖK Atlas — Veri API",
     version="1.0.0",
     description=(
         "POST /api/db/write yalnız RAW'a tek satır ekler ve X-API-Key ister. "
-        "GET /api/db/read yalnız analytics'i okur ve herkese açıktır. "
+        "GET /api/db/read analytics'i okur. Katalog tabloları herkese açık, diğer tablolar oturum gerektirir. "
         "Dönüşüm ve yayınlama ETL'nin sorumluluğundadır."
     ),
     swagger_ui_parameters={"defaultModelsExpandDepth": -1},
 )
+
+origins = allowed_origins()
+if "*" in origins:
+    raise ValueError("SITE_ALLOWED_ORIGINS açık frontend adreslerini içermeli.")
+if origins:
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 app.mount(
     "/admin/tuik/assets",
@@ -35,6 +55,19 @@ app.mount(
     name="tuik-admin-assets",
 )
 app.include_router(tuik_admin_router)
+app.include_router(auth_router)
+app.include_router(analysis_router)
+app.include_router(catalog_router)
+
+
+@app.middleware("http")
+async def private_cache(request: Request, call_next):
+    response = await call_next(request)
+    private_path = request.url.path.startswith(("/api/auth/", "/api/admin/users", "/api/panel/"))
+    private_table = request.url.path == "/api/db/read" and request.query_params.get("table") not in PUBLIC_ANALYTICS_TABLES
+    if private_path or private_table or request.url.path == "/api/programlar/disa-aktar":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -50,7 +83,7 @@ class WriteRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid", strict=True,
         json_schema_extra={"examples": [{"table": "ingestion_runs", "data": {
-            "source_system": "yokatlas", "scraper_version": "raw-api-bots-v1",
+            "source_system": "yokatlas", "scraper_version": "hasan-v1",
         }}]},
     )
     table: Name
@@ -78,6 +111,9 @@ def require_write_key(key: Annotated[str | None, Depends(write_key)]) -> None:
         raise HTTPException(status_code=503, detail="DB_WRITE_API_KEY yapılandırılmamış.")
     if not key or not secrets.compare_digest(key.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Geçerli X-API-Key gerekli.")
+
+
+app.include_router(yokatlas_raw_router, dependencies=[Depends(require_write_key)])
 
 
 async def exact_write_body(request: Request, body: WriteRequest) -> WriteRequest:
@@ -115,21 +151,28 @@ def write(body: Annotated[WriteRequest, Depends(exact_write_body)]) -> WriteResp
 
 @app.get(
     "/api/db/read", tags=["Veri"], summary="Analytics tablosu veya görünümünü oku",
-    responses={404: {"description": "Tablo yok veya erişilemiyor"},
+    responses={401: {"description": "Bu tablo için site oturumu gerekli"},
+               404: {"description": "Tablo yok veya erişilemiyor"},
                503: {"description": "Veritabanı erişilemiyor"}},
 )
 def read(
+    request: Request,
     table: Annotated[Name, Query()],
     order_by: Annotated[list[Name], Query(min_length=1, description="Birden çok kolon için tekrarlayın")],
     filters: Annotated[str, Query(description='JSON obje; ör. {"yil":2026}')] = "{}",
     search_column: Annotated[Name | None, Query()] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     direction: Literal["asc", "desc"] = "asc",
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
 ) -> ReadResponse:
+    if request.headers.get("X-Unirota-Edge") == "1" and table not in SITE_READ_TABLES:
+        raise HTTPException(status_code=404, detail="Tablo yok veya erişilemiyor.")
+    if table not in PUBLIC_ANALYTICS_TABLES:
+        require_user(request.cookies.get(SESSION_COOKIE))
     if (search_column is None) != (q is None):
         raise HTTPException(status_code=422, detail="search_column ve q birlikte verilmeli.")
     rows = db.read_rows(table, db.parse_object(filters), order_by, direction,
                         search_column, q, limit, offset)
-    return ReadResponse(table=table, data=jsonable_encoder(rows), limit=limit, offset=offset)
+    data = jsonable_encoder(rows, custom_encoder={bytes: bytes.hex, bytearray: bytearray.hex, memoryview: memoryview.hex})
+    return ReadResponse(table=table, data=data, limit=limit, offset=offset)
