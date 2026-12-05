@@ -16,7 +16,7 @@ from psycopg import errors as pg_errors
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
-from . import alerts, config, db, health, mailer, security
+from . import alerts, config, db, health, mailer, security, site_users
 from .runner import TZ
 
 COOKIE = "unirota_session"
@@ -621,6 +621,62 @@ def update_user(user_id: int, body: UserIn, user=User):
     if "password_hash" in data:
         shown["parola"] = "değiştirildi"
     db.audit(user["user_id"], "Ekip üyesini güncelledi", None, {"user_id": user_id, **shown})
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- site kullanıcıları (auth.users)
+# Tarayıcı bu rotaları çağırır; panel isteği yönetim anahtarıyla ekip API'sine iletir.
+class SiteUserIn(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=8, max_length=200)
+
+    @field_validator("username")
+    @classmethod
+    def _un(cls, v):
+        v = v.strip().lower()
+        if not re.match(r"^[a-z0-9._-]{2,40}$", v):
+            raise ValueError("Kullanıcı adı 2-40 karakter olmalı; harf, rakam, nokta, alt çizgi ve tire kullanılabilir")
+        return v
+
+
+class SiteActiveIn(BaseModel):
+    is_active: bool
+
+
+class SitePasswordIn(BaseModel):
+    password: str = Field(min_length=8, max_length=200)
+
+
+def _site_audit(user, action, details):
+    if not site_users.live():
+        action += " (deneme modu)"
+    db.audit(user["user_id"], action, None, details)
+
+
+@app.get("/api/site-users")
+def site_users_list(user=User):
+    return {"mode": "live" if site_users.live() else "demo", "users": site_users.list_users()}
+
+
+@app.post("/api/site-users", status_code=201)
+def site_users_create(body: SiteUserIn, user=User):
+    u = site_users.create_user(body.username, body.password)
+    _site_audit(user, "Site kullanıcısı ekledi", {"id": u.get("id"), "username": u.get("username")})
+    return u
+
+
+@app.patch("/api/site-users/{user_id}")
+def site_users_set_active(user_id: int, body: SiteActiveIn, user=User):
+    u = site_users.set_active(user_id, body.is_active)
+    _site_audit(user, "Site kullanıcısını aktifleştirdi" if body.is_active else "Site kullanıcısını pasife aldı",
+                {"id": user_id, "username": u.get("username")})
+    return u
+
+
+@app.post("/api/site-users/{user_id}/password")
+def site_users_reset_password(user_id: int, body: SitePasswordIn, user=User):
+    site_users.reset_password(user_id, body.password)
+    _site_audit(user, "Site kullanıcısının parolasını sıfırladı", {"id": user_id})
     return {"ok": True}
 
 

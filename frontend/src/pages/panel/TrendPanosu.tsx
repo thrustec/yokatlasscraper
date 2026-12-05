@@ -4,9 +4,10 @@ import { DegisimRozeti } from '../../components/DegisimListesi';
 import { SayfaHatasi } from '../../components/Durum';
 import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { Kutucuk } from '../../components/Kutucuk';
+import { Radar } from '../../components/Radar';
 import { YILLAR } from '../../data/sabitler';
 import type { ProgramOzet, YilVerisi } from '../../data/tipler';
-import { sayi, t } from '../../i18n';
+import { sayi, t, isim } from '../../i18n';
 import {
   IlSecici,
   isaretliYuzde,
@@ -25,13 +26,14 @@ import { kaynakYazisi } from '../../lib/kaynak';
 
 interface YilOzeti {
   yil: number;
-  ortancaSira: number;
+  /** O yıl hiçbir programın taban sırası yoksa null (0 sayılmaz) */
+  ortancaSira: number | null;
   /** Bilinen kontenjanların toplamı; o yıl hiç bilinmiyorsa null (YÖK Atlas geçmiş kontenjanı vermiyor) */
   kontenjan: number | null;
   yerlesen: number;
 }
 
-/** /panel/trend — seçilen bölüm, şehir ve türde dört yılın taban sırası ve kontenjanı. */
+/** /taban-siralar (herkese açık) — seçilen bölüm, şehir ve türde dört yılın taban sırası ve kontenjanı. */
 export function TrendPanosu() {
   const { veri, hata } = usePanoVerisi();
   const s = useSuzgecler();
@@ -60,7 +62,7 @@ export function TrendPanosu() {
           yerlesen += Math.min(y.yerlesen, y.kontenjan);
         } else yerlesen += y.yerlesen;
       });
-      return { yil, ortancaSira: ortanca(siralar), kontenjan, yerlesen };
+      return { yil, ortancaSira: siralar.length ? ortanca(siralar) : null, kontenjan, yerlesen };
     });
   }, [veri, secili]);
 
@@ -68,7 +70,11 @@ export function TrendPanosu() {
 
   const ilk = yillik[0];
   const son = yillik[yillik.length - 1];
-  const siraDegisim = ilk?.ortancaSira ? (son.ortancaSira - ilk.ortancaSira) / ilk.ortancaSira : 0;
+  // Sıra için sırası olan ilk ve son yıl (bir yıl tümüyle boşsa atlanır)
+  const sirali = yillik.filter((y): y is YilOzeti & { ortancaSira: number } => y.ortancaSira !== null);
+  const siraIlk = sirali[0];
+  const siraSon = sirali[sirali.length - 1];
+  const siraDegisim = siraIlk && siraSon && siraIlk.ortancaSira ? (siraSon.ortancaSira - siraIlk.ortancaSira) / siraIlk.ortancaSira : 0;
   const kontDegisim = degisimOrani(ilk?.kontenjan, son?.kontenjan);
   const tablo = [...secili].sort((a, b) => siraFarki(a.tabanSira, b.tabanSira));
   const gorunen = hepsi ? tablo : tablo.slice(0, 15);
@@ -106,9 +112,9 @@ export function TrendPanosu() {
             <Kutucuk ikon="kitap" deger={sayi(secili.length)} etiket={t('program')} />
             <Kutucuk
               ikon="grafik"
-              deger={sayi(son.ortancaSira)}
-              etiket={t('ortanca taban sıra ({y})', { y: son.yil })}
-              not={t('2023’ten bu yana {d}', { d: isaretliYuzde(siraDegisim) })}
+              deger={siraSon ? sayi(siraSon.ortancaSira) : '–'}
+              etiket={t('ortanca taban sıra ({y})', { y: siraSon?.yil ?? son.yil })}
+              not={siraIlk && siraSon && siraIlk !== siraSon ? t('{y} yılından bu yana {d}', { y: siraIlk.yil, d: isaretliYuzde(siraDegisim) }) : undefined}
             />
             <Kutucuk
               ikon="koltuk"
@@ -132,6 +138,8 @@ export function TrendPanosu() {
             </section>
           </div>
 
+          <Radar programlar={secili} yillar={veri.yillar} />
+
           <section className="kart" aria-labelledby="tr-tablo">
             <h2 id="tr-tablo">{t('Programlar yıl yıl')}</h2>
             <p className="kart-alt">{t('Taban sıra, en zor girilenden başlayarak.')}</p>
@@ -154,7 +162,7 @@ export function TrendPanosu() {
 function SiraCizgisi({ yillik }: { yillik: YilOzeti[] }) {
   const r = useRenkler();
   const ayarlar = useMemo(() => {
-    const d = yillik.map((y) => y.ortancaSira);
+    const d = yillik.map((y) => y.ortancaSira).filter((v): v is number => v !== null);
     const enAz = Math.min(...d);
     const enCok = Math.max(...d);
     const aralik = Math.max(enCok - enAz, enCok * 0.15);
@@ -171,6 +179,7 @@ function SiraCizgisi({ yillik }: { yillik: YilOzeti[] }) {
           name: t('Ortanca taban sıra'),
           type: 'line',
           data: yillik.map((y) => y.ortancaSira),
+          connectNulls: true,
           lineStyle: { width: 2, color: r.blue },
           itemStyle: { color: r.blue, borderColor: r.card, borderWidth: 2 },
           symbolSize: 10,
@@ -180,7 +189,7 @@ function SiraCizgisi({ yillik }: { yillik: YilOzeti[] }) {
       ],
     };
   }, [yillik, r]);
-  return <Grafik ayarlar={ayarlar} yukseklik={280} etiket={t('Ortanca taban sıra: {v}', { v: yillik.map((y) => `${y.yil} ${sayi(y.ortancaSira)}`).join(', ') })} />;
+  return <Grafik ayarlar={ayarlar} yukseklik={280} etiket={t('Ortanca taban sıra: {v}', { v: yillik.map((y) => `${y.yil} ${y.ortancaSira === null ? '–' : sayi(y.ortancaSira)}`).join(', ') })} />;
 }
 
 function KontenjanCubuklari({ yillik }: { yillik: YilOzeti[] }) {
@@ -244,7 +253,7 @@ function YilTablosu({ programlar, yillar }: { programlar: ProgramOzet[]; yillar:
               <tr key={p.id}>
                 <td>
                   <Link to={`/program/${p.id}`}>
-                    <b>{t(p.ad)}</b>
+                    <b>{isim(p.ad)}</b>
                   </Link>
                   <small className="tur">
                     {p.universiteKisa} · {p.ilAd}

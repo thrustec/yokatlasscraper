@@ -11,7 +11,7 @@ import tempfile
 import types
 from urllib.parse import parse_qs, urlsplit
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from scraper.data_api.client import RawWriteClient, RejectedWrite, UncertainWrite, decode_json, encode_json
 from scraper.data_api.ledger import Ledger, ReconciliationRequired
@@ -253,7 +253,7 @@ class PublishingTests(unittest.TestCase):
             publish_capture(folder, self.ledger, self.writer)
         self.assertEqual(self.writer.calls, [])
 
-    def test_yok_archive_parent_child_and_replay(self):
+    def test_yok_archive_submits_verified_pages_and_skips_completed_replay(self):
         ENTITIES = ('universities','program_groups','cities','programs','net_results')
         PATHS = {'universities': ('GET','/api/tercih-kilavuz/universiteler'),
                  'program_groups': ('GET','/api/tercih-kilavuz/universite-programlar'),
@@ -294,12 +294,34 @@ class PublishingTests(unittest.TestCase):
         with patch.dict(sys.modules, {'scripts.database.load_archive': source}):
             _, pages = prepare_yokatlas(base)
             self.assertEqual(len(pages), 5)
-            res = publish_yokatlas(base, self.ledger, self.writer)
-            self.assertEqual(res['responses'], 5)
-            self.assertEqual(res['records'], 5)
-            self.assertEqual(len(self.writer.calls), 11)
-            publish_yokatlas(base, self.ledger, self.writer)
-            self.assertEqual(len(self.writer.calls), 11)
+            completed_pages = {
+                coordinate: {'records': 1, 'records_written': 1, 'response_reused': False}
+                for coordinate in ('universities', 'program_groups', 'cities',
+                                   'programs/SAY/0', 'net_results/SAY/0')
+            }
+            call = Mock(side_effect=[
+                {'run_id': 7, 'status': 'running', 'pages': {}},
+                *completed_pages.values(),
+                {'status': 'completed', 'responses': 5, 'records': 5,
+                 'records_written': 5, 'responses_reused': 0},
+                {'run_id': 7, 'status': 'completed', 'pages': completed_pages},
+            ])
+            client = types.SimpleNamespace(publish_yokatlas=call)
+            result = publish_yokatlas(base, client)
+            self.assertEqual((result['responses'], result['records']), (5, 5))
+            self.assertEqual(publish_yokatlas(base, client)['run_id'], 7)
+            self.assertEqual([entry.args[0] for entry in call.call_args_list],
+                             ['start'] + ['page'] * 5 + ['complete', 'start'])
+            sent_manifest = call.call_args_list[0].args[1]['manifest']
+            self.assertEqual(set(sent_manifest), set(completed_pages))
+            for request in call.call_args_list[1:6]:
+                payload = request.args[1]
+                coordinate = payload['entity']
+                if payload['score_type'] is not None:
+                    coordinate += f"/{payload['score_type']}/{payload['page_number']}"
+                self.assertEqual(hashlib.sha256(payload['body'].encode()).hexdigest(),
+                                 sent_manifest[coordinate][0])
+                self.assertEqual(len(payload['record_hashes']), sent_manifest[coordinate][1])
 
 
 class LiveOrchestrationTests(unittest.TestCase):

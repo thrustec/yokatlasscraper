@@ -1,5 +1,5 @@
 import { ORNEK_MOD } from '../../api/ayarlar';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ilProfilleriGetir, universiteDetayiGetir, universiteleriGetir } from '../../api/katalog';
 import { SayfaHatasi } from '../../components/Durum';
@@ -36,8 +36,12 @@ const OLCULER: Olcu[] = [
 const yerOrani = (x: IlProfili) => (x.genc > 0 ? (x.kontenjan / x.genc) * 1000 : 0);
 
 /** /panel/il — bir ilin dış verileri, 81 il içindeki yeri ve üniversiteleri. */
+// Harita motoru (three.js) düğmeye basılınca iner; sayfa açılırken indirilmez.
+const SehirHaritasi = lazy(() => import('../../components/SehirHaritasi'));
+
 export function IlPanosu() {
   const s = useSuzgecler();
+  const [haritaAcik, setHaritaAcik] = useState(false);
   const { veri: iller, hata } = useVeri(ilProfilleriGetir, []);
   const plaka = s.il || 6;
   const il = iller?.find((x) => x.plaka === plaka) ?? null;
@@ -52,8 +56,9 @@ export function IlPanosu() {
     if (!iller) return new Map<string, number>();
     const m = new Map<string, number>();
     OLCULER.forEach((o) => {
-      const l = [...iller].sort((a, b) => (o.kucukOnde ? o.deger(a) - o.deger(b) : o.deger(b) - o.deger(a)));
-      m.set(o.ad, l.findIndex((x) => x.plaka === plaka) + 1);
+      // Verisi olmayan (0) iller sıralamaya girmez; yoksa "81 il içinde 53." gibi yanıltıcı bir yer çıkar.
+      const l = iller.filter((x) => o.deger(x) > 0).sort((a, b) => (o.kucukOnde ? o.deger(a) - o.deger(b) : o.deger(b) - o.deger(a)));
+      m.set(o.ad, l.findIndex((x) => x.plaka === plaka) + 1); // veri yoksa 0
     });
     return m;
   }, [iller, plaka]);
@@ -89,16 +94,24 @@ export function IlPanosu() {
           <section className="il-olculer" aria-label={t('{il} sayıları', { il: il.ad })}>
             {OLCULER.map((o) => {
               const sira = siralar.get(o.ad) ?? 0;
-              const orta = ortanca(iller.map(o.deger));
+              const var_ = o.deger(il) > 0;
+              const veriliIller = iller.filter((x) => o.deger(x) > 0);
+              const orta = ortanca(veriliIller.map(o.deger));
               return (
                 <div key={o.ad} className="kutucuk il-olcu">
                   <span className="kutucuk-ikon">
                     <Ikon ad={o.ikon} />
                   </span>
-                  <b className="num">{o.deger(il) > 0 ? o.yaz(o.deger(il)) : '–'}</b>
+                  <b className="num">{var_ ? o.yaz(o.deger(il)) : t('Veri yok')}</b>
                   <span>{t(o.ad)}</span>
                   <small>
-                    <span className={`il-sira${sira <= 10 ? ' il-sira-ilk' : ''}`}>{t('81 il içinde {n}.', { n: sira })}</span>
+                    {var_ ? (
+                      <span className={`il-sira${sira <= 10 ? ' il-sira-ilk' : ''}`}>
+                        {veriliIller.length === 81 ? t('81 il içinde {n}.', { n: sira }) : t('{m} il içinde {n}.', { m: veriliIller.length, n: sira })}
+                      </span>
+                    ) : (
+                      <span className="il-sira">{t('Bu il için veri yok')}</span>
+                    )}
                     <span className="il-orta">{t('Türkiye ortancası: {v}', { v: o.yaz(orta) })}</span>
                   </small>
                 </div>
@@ -161,13 +174,27 @@ export function IlPanosu() {
           </div>
 
           <div className="eylemler">
-            <Link className="btn alt" to={`/#il-${il.plaka}`}>
-              <Ikon ad="harita" /> {t('{il} haritasında gör', { il: il.ad })}
-            </Link>
+            <button type="button" className="btn alt" aria-expanded={haritaAcik} aria-controls="il-harita" onClick={() => setHaritaAcik((x) => !x)}>
+              <Ikon ad="harita" /> {haritaAcik ? t('Haritayı kapat') : t('{il} haritasında gör', { il: il.ad })}
+            </button>
             <Link className="btn alt" to={`/ara?il=${il.plaka}`}>
               <Ikon ad="ara" /> {t('{il} programlarını ara', { il: il.ad })}
             </Link>
           </div>
+          {haritaAcik && (
+            <section className="kart" id="il-harita" aria-labelledby="il-harita-baslik">
+              <div className="kart-bas">
+                <h2 id="il-harita-baslik">{t('{il} haritası', { il: il.ad })}</h2>
+                <Link className="btn alt" to={`/#il-${il.plaka}`}>
+                  <Ikon ad="harita" /> {t('Tüm haritayı ayrıntılı incele')}
+                </Link>
+              </div>
+              <p className="kart-alt">{t('Şehirdeki üniversiteler. Bir iğneye basınca üniversitenin sayfası açılır.')}</p>
+              <Suspense fallback={<div className="iskelet" style={{ height: 320 }} />}>
+                <SehirHaritasi plaka={il.plaka} />
+              </Suspense>
+            </section>
+          )}
           <p className="kaynak">
             {t('Kaynak: TÜİK (nüfus, il GSYH), SEGE-2022, TCMB EVDS (kira endeksi, bölge düzeyi), OpenAlex, YÖK Atlas.')}{ORNEK_MOD || iller?.some((x) => x.ornek) ? ' ' + t('Dış veriler şimdilik örnektir.') : ''}
           </p>

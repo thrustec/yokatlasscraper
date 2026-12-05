@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { IndirmeDugmeleri, type IndirilecekVeri } from '../../components/IndirmeDugmeleri';
 import { SayfaHatasi } from '../../components/Durum';
 import { dolmadiSerisi, eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { PT_ADI } from '../../data/sabitler';
 import type { ProgramOzet, YilVerisi } from '../../data/tipler';
-import { puanYaz, sayi, t } from '../../i18n';
+import { puanYaz, sayi, t, isim } from '../../i18n';
 import { sade } from '../../lib/metin';
 import { isaretliYuzde, PanoBasligi, PanoIskeleti, usePanoVerisi, useSuzgecler, yuzde } from './ortak';
 import { degisimOrani, dolulukOrani, siraFarki } from '../../lib/sira';
@@ -77,13 +78,13 @@ export function KarsilastirPanosu() {
               {secili.map((p) => (
                 <li key={p.id}>
                   <span>
-                    <b>{t(p.ad)}</b> <small>{p.universiteKisa}</small>
+                    <b>{isim(p.ad)}</b> <small>{p.universiteKisa}</small>
                   </span>
                   <button
                     type="button"
                     onClick={() => cikar(p.id)}
                     aria-label={t('{ad} listeden çıkar', {
-                      ad: `${t(p.ad)}, ${p.universiteKisa}`,
+                      ad: `${isim(p.ad)}, ${p.universiteKisa}`,
                     })}
                   >
                     ×
@@ -129,7 +130,7 @@ function ProgramEkle({ programlar, haric, ekle }: { programlar: ProgramOzet[]; h
     return programlar
       .filter((x) => !haric.includes(x.id))
       .filter((x) => {
-        const metin = sade(`${x.ad} ${t(x.ad)} ${x.universiteAd} ${x.universiteKisa} ${x.ilAd}`);
+        const metin = sade(`${x.ad} ${isim(x.ad)} ${x.universiteAd} ${x.universiteKisa} ${x.ilAd}`);
         return parcalar.every((p) => metin.includes(p));
       })
       .sort((a, b) => siraFarki(a.tabanSira, b.tabanSira))
@@ -166,7 +167,7 @@ function ProgramEkle({ programlar, haric, ekle }: { programlar: ProgramOzet[]; h
                 }}
               >
                 <span>
-                  <b>{t(x.ad)}</b>
+                  <b>{isim(x.ad)}</b>
                   <small>
                     {x.universiteKisa} · {x.ilAd} · {t(x.tur)}
                   </small>
@@ -193,7 +194,7 @@ function KucukGrafikler({ programlar, yillar }: { programlar: ProgramOzet[]; yil
           <figure key={p.id}>
             <figcaption>
               <Link to={`/program/${p.id}`}>
-                <b>{t(p.ad)}</b>
+                <b>{isim(p.ad)}</b>
               </Link>
               <small>
                 {p.universiteKisa} · {p.ilAd}
@@ -202,7 +203,7 @@ function KucukGrafikler({ programlar, yillar }: { programlar: ProgramOzet[]; yil
             <Grafik
               yukseklik={190}
               etiket={t('{ad}: taban sıra {v}', {
-                ad: `${t(p.ad)}, ${p.universiteKisa}`,
+                ad: `${isim(p.ad)}, ${p.universiteKisa}`,
                 v: y.map((x) => `${x.yil} ${sayi(x.tabanSira)}`).join(', '),
               })}
               ayarlar={{
@@ -257,6 +258,7 @@ function KucukGrafikler({ programlar, yillar }: { programlar: ProgramOzet[]; yil
                     enBuyuk * 0.12,
                     30,
                     false,
+                    y,
                   ),
                 ],
               }}
@@ -277,7 +279,7 @@ function KarsilastirmaTablosu({ programlar, yillar }: { programlar: ProgramOzet[
     { ad: 'Üniversite', deger: (p) => p.universiteAd },
     { ad: 'Şehir', deger: (p) => p.ilAd },
     { ad: 'Tür', deger: (p) => t(p.tur) },
-    { ad: 'Puan türü', deger: (p) => t(PT_ADI[p.puanTuru]) },
+    { ad: 'Puan türü', deger: (p) => PT_ADI[p.puanTuru] },
     { ad: 'Öğretim dili', deger: (p) => t(p.ogretimDili) },
     { ad: 'Burs', deger: (p) => (p.burs ? t(p.burs) : '–') },
     {
@@ -307,7 +309,12 @@ function KarsilastirmaTablosu({ programlar, yillar }: { programlar: ProgramOzet[
       },
     },
   ];
+  const indirilecek = (): IndirilecekVeri => ({
+    basliklar: ['', ...programlar.map((p) => `${isim(p.ad)} (${p.universiteKisa})`)],
+    satirlar: satirlar.map((s) => [t(s.ad), ...programlar.map((p) => s.deger(p, yillar.get(p.id) ?? []))]),
+  });
   return (
+    <>
     <div className="tablo-kap">
       <table className="tablo kucuk-tablo karsi-tablo">
         <thead>
@@ -315,7 +322,7 @@ function KarsilastirmaTablosu({ programlar, yillar }: { programlar: ProgramOzet[
             <td />
             {programlar.map((p) => (
               <th key={p.id} scope="col">
-                <Link to={`/program/${p.id}`}>{t(p.ad)}</Link>
+                <Link to={`/program/${p.id}`}>{isim(p.ad)}</Link>
                 <small className="tur">{p.universiteKisa}</small>
               </th>
             ))}
@@ -335,5 +342,7 @@ function KarsilastirmaTablosu({ programlar, yillar }: { programlar: ProgramOzet[
         </tbody>
       </table>
     </div>
+    <IndirmeDugmeleri ad="unirota-program-karsilastirma" hazirla={indirilecek} />
+    </>
   );
 }

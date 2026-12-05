@@ -1,5 +1,5 @@
 /** uret.js için tipler. Alan adları kısa tutuldu çünkü Tasarım 4 kodu bu adları kullanıyor. */
-export type PuanTuru = 'SAY' | 'EA' | 'SÖZ' | 'DİL';
+export type PuanTuru = 'SAY' | 'EA' | 'SÖZ' | 'DİL' | 'TYT';
 
 export interface Il {
   /** İl adı */ n: string;

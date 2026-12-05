@@ -4,7 +4,7 @@ import { SayfaHatasi } from '../../components/Durum';
 import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { Kutucuk } from '../../components/Kutucuk';
 import type { Burs, ProgramOzet } from '../../data/tipler';
-import { sayi, t, YEREL } from '../../i18n';
+import { sayi, t, YEREL, isim } from '../../i18n';
 import { bolumSlug } from '../../lib/bolumler';
 import { kaynakYazisi } from '../../lib/kaynak';
 import { doluSayilar } from '../../lib/sira';
@@ -28,9 +28,10 @@ interface Cift {
   ucretli: ProgramOzet;
   /** ücretli taban sıra / tam burslu taban sıra */
   kat: number;
+  /** ücretli taban sırası − tam burslu taban sırası (kaç sıra daha geriden girilir) */
+  fark: number;
 }
 
-const katYaz = (k: number) => `${k.toLocaleString(YEREL, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×`;
 
 /**
  * /karsilastir/burs (herkese açık) — vakıf üniversitelerinde burs türlerinin karşılaştırması (şartname §10.5 ve §32):
@@ -64,7 +65,7 @@ export function BursPanosu() {
       const tam = l.filter((x) => x.burs === 'Tam burslu').sort((a, b) => (a.tabanSira ?? 0) - (b.tabanSira ?? 0))[0];
       const ucretli = l.filter((x) => x.burs === 'Ücretli').sort((a, b) => (a.tabanSira ?? 0) - (b.tabanSira ?? 0))[0];
       if (tam?.tabanSira && ucretli?.tabanSira)
-        ciftler.push({ bolum: tam.bolum, universite: tam.universiteKisa, universiteId: tam.universiteId, tam, ucretli, kat: ucretli.tabanSira / tam.tabanSira });
+        ciftler.push({ bolum: tam.bolum, universite: tam.universiteKisa, universiteId: tam.universiteId, tam, ucretli, kat: ucretli.tabanSira / tam.tabanSira, fark: ucretli.tabanSira - tam.tabanSira });
     });
 
     // Bölüm bölüm: tam burslu ve ücretli programların ortanca sırası (en az iki eşleşen okulu olan bölümler).
@@ -77,7 +78,7 @@ export function BursPanosu() {
         okul: l.length,
         tam: ortanca(l.map((c) => c.tam.tabanSira as number)),
         ucretli: ortanca(l.map((c) => c.ucretli.tabanSira as number)),
-        kat: ortanca(l.map((c) => Math.round(c.kat * 100))) / 100,
+        fark: ortanca(l.map((c) => c.fark)),
       }))
       .sort((a, b) => b.okul - a.okul || a.tam - b.tam)
       .slice(0, 15);
@@ -87,7 +88,7 @@ export function BursPanosu() {
       ozet,
       // Örnek olarak en zor girilen tam burslu programlar ve ücretli hâlleri.
       ciftler: ciftler.sort((a, b) => (a.tam.tabanSira ?? 0) - (b.tam.tabanSira ?? 0)),
-      ortaKat: ciftler.length ? ortanca(ciftler.map((c) => Math.round(c.kat * 100))) / 100 : null,
+      ortaFark: ciftler.length ? ortanca(ciftler.map((c) => c.fark)) : null,
       bolumSatirlari,
     };
   }, [veri, s.pt, s.il]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,52 +125,18 @@ export function BursPanosu() {
             ))}
           </section>
 
-          <div className="iki-sutun">
+          <>
             <section className="kart" aria-labelledby="br-sira">
               <h2 id="br-sira">{t('Girmek için gereken sıra')}</h2>
               <p className="kart-alt">{t('Her burs türünde programların ortanca taban sırası. Çubuk kısaldıkça girmek zorlaşır.')}</p>
               <SiraGrafigi ozet={sonuc.ozet} />
             </section>
-            <section className="kart" aria-labelledby="br-fark">
-              <h2 id="br-fark">{t('Aynı okulda, aynı bölümde')}</h2>
-              <p className="kart-alt">{t('Bir okulun aynı bölümünün tam burslu ve ücretli hâlleri yan yana. Listede en zor girilen tam burslu programlar var.')}</p>
-              {sonuc.ortaKat === null ? (
-                <p className="liste-bos">{t('Hem tam burslu hem ücretli hâli olan bölüm yok.')}</p>
-              ) : (
-                <>
-                  <p className="bos-yer">
-                    <b className="num">{katYaz(sonuc.ortaKat)}</b>
-                    <span>
-                      {t('Ücretli programın taban sırası, aynı okuldaki tam burslu hâlinin ortanca {k} katı ({n} eşleşme).', {
-                        k: katYaz(sonuc.ortaKat),
-                        n: sayi(sonuc.ciftler.length),
-                      })}
-                    </span>
-                  </p>
-                  <ul className="liste">
-                    {sonuc.ciftler.slice(0, 6).map((c) => (
-                      <li key={c.tam.id}>
-                        <Link to={`/program/${c.tam.id}`}>
-                          <span>
-                            <b>{t(c.bolum)}</b>
-                            <small>
-                              {c.universite} · {t('tam burslu {a}, ücretli {b}', { a: sayi(c.tam.tabanSira), b: sayi(c.ucretli.tabanSira) })}
-                            </small>
-                          </span>
-                          <span className="num liste-sayi">{katYaz(c.kat)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          </div>
+          </>
 
           {sonuc.bolumSatirlari.length > 0 && (
             <section className="kart" aria-labelledby="br-bolum">
-              <h2 id="br-bolum">{t('Bölüm bölüm tam burslu ve ücretli')}</h2>
-              <p className="kart-alt">{t('Hem tam burslu hem ücretli hâli olan okulların ortanca taban sıraları. En çok okulda olan bölümler.')}</p>
+              <h2 id="br-bolum">{t('Tam burslu ile ücretli arasındaki sıralama farkı')}</h2>
+              <p className="kart-alt">{t('Hem tam burslu hem ücretli hâli olan okulların ortanca taban sıraları. Fark, ücretli hâline kaç sıra daha geriden girilebildiğini gösterir. En çok okulda olan bölümler.')}</p>
               <div className="tablo-kap">
                 <table className="tablo kucuk-tablo">
                   <thead>
@@ -194,7 +161,7 @@ export function BursPanosu() {
                       <tr key={b.bolum}>
                         <td data-etiket={t('Bölüm')}>
                           <Link className="satir-baslik" to={`/bolum/${bolumSlug(b.bolum)}`}>
-                            {t(b.bolum)}
+                            {isim(b.bolum)}
                           </Link>
                         </td>
                         <td data-etiket={t('Okul')} className="sag num">
@@ -207,7 +174,7 @@ export function BursPanosu() {
                           {sayi(b.ucretli)}
                         </td>
                         <td data-etiket={t('Fark')} className="sag num">
-                          {katYaz(b.kat)}
+                          {sayi(b.fark)}
                         </td>
                       </tr>
                     ))}

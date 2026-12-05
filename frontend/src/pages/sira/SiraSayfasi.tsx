@@ -9,7 +9,7 @@ import { ILM, km as kmHesapla } from '../../data/ornek/uret.js';
 import { PT_ADI, PUAN_TURLERI } from '../../data/sabitler';
 import type { ProgramOzet, PuanTuru, YilVerisi } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { DIL, sayi, t } from '../../i18n';
+import { DIL, sayi, t, isim } from '../../i18n';
 import { SANS_CIZIMLERI, SANS_ISARETI } from '../../lib/sansCizimleri';
 import { RAHAT_PAY, sansGrubu, ZOR_PAY } from '../../lib/sansTahmini';
 import { dilListesi, sayiOku } from '../../lib/metin';
@@ -98,7 +98,7 @@ export function SiraSayfasi() {
     const say = new Map<string, number>();
     for (const x of veri.veri?.programlar ?? []) say.set(x.bolum, (say.get(x.bolum) ?? 0) + 1);
     return [...say.entries()]
-      .map(([ad, n]) => ({ deger: ad, ad: t(ad), ek: t('{n} okul', { n: sayi(n) }) }))
+      .map(([ad, n]) => ({ deger: ad, ad: isim(ad), ek: t('{n} okul', { n: sayi(n) }) }))
       .sort((a, b) => a.ad.localeCompare(b.ad, DIL === 'en' ? 'en' : 'tr'));
   }, [veri.veri]);
 
@@ -247,7 +247,7 @@ export function SiraSayfasi() {
 
         <form className="sira-form" onSubmit={gonder} autoComplete="off" noValidate>
           <div className="sira-ana">
-            <div className="f">
+            <div className="f sira-sira-alan">
               <label htmlFor="sira-s">{t('Başarı sıran')}</label>
               <input
                 id="sira-s"
@@ -264,14 +264,14 @@ export function SiraSayfasi() {
                 }}
               />
             </div>
-            <div className="f">
+            <div className="f sira-pt-alan">
               <span className="lb" id="sira-pt">
                 {t('Puan türü')}
               </span>
-              <div className="seg" role="group" aria-labelledby="sira-pt">
+              <div className="seg seg-pt" role="group" aria-labelledby="sira-pt">
                 {PUAN_TURLERI.map((x) => (
                   <button key={x} type="button" aria-pressed={pt === x} onClick={() => ayarla({ pt: x === 'SAY' ? null : x })}>
-                    {t(PT_ADI[x])}
+                    <span>{PT_ADI[x]}</span>
                   </button>
                 ))}
               </div>
@@ -418,7 +418,7 @@ export function SiraSayfasi() {
                     })}
                   </h2>
                   <p>
-                    {t('{pt} puanıyla, taban sırası senin sırandan büyük olan programlar.', { pt: t(PT_ADI[pt]) })}
+                    {t('{pt} puanıyla, taban sırası senin sırandan büyük olan programlar.', { pt: PT_ADI[pt] })}
                         {bolumler.length ? ' ' + t('Bölüm: {b}.', { b: bolumler.map((b) => t(b)).join(', ') }) : ''}
                     {iller.length ? ' ' + t('Şehir: {il}.', { il: ilListesiMetni }) : ''}
                   </p>
@@ -606,7 +606,7 @@ function ProgramKarti({ s, grup, sira, sirasi }: { s: Satir; grup: number; sira:
     <Link className={`sira-kart ${SINIF[grup]}`} to={`/program/${x.id}`} style={{ ['--d' as string]: `${Math.min(sirasi, 11) * 0.04}s` }}>
       <span className="sira-kart-ust">
         <span className="sira-kart-ad">
-          <b>{t(x.ad)}</b>
+          <b>{isim(x.ad)}</b>
           <span className="s">
             {x.universiteKisa} · {x.ilAd}
             {km !== null && km > 0 ? ` · ${t('{n} km', { n: sayi(km) })}` : ''}
@@ -686,7 +686,7 @@ function EnZorProgramlar({ programlar, pt, yukleniyor }: { programlar: ProgramOz
   if (!liste.length) return null;
   return (
     <section className="kart sira-enzor" aria-labelledby="sira-enzor-b">
-      <h2 id="sira-enzor-b">{t('{pt} puanıyla girmesi en zor {n} program', { pt: t(PT_ADI[pt]), n: liste.length })}</h2>
+      <h2 id="sira-enzor-b">{t('{pt} puanıyla girmesi en zor {n} program', { pt: PT_ADI[pt], n: liste.length })}</h2>
       <p className="kart-alt">{t('Sıranı yazmadan önce bir fikir: son yılın taban sırasına göre. Seçtiğin bölüm, şehir ve tür süzgeçleri bu listeye de uygulanır.')}</p>
       <div className="tablo-kap">
         <table className="tablo kucuk-tablo">
@@ -710,7 +710,7 @@ function EnZorProgramlar({ programlar, pt, yukleniyor }: { programlar: ProgramOz
               <tr key={x.id}>
                 <td className="num">{i + 1}</td>
                 <td>
-                  <Link to={`/program/${x.id}`}>{t(x.ad)}</Link>
+                  <Link to={`/program/${x.id}`}>{isim(x.ad)}</Link>
                 </td>
                 <td>
                   {x.universiteKisa}

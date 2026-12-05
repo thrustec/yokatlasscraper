@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import requests
 
@@ -27,6 +27,7 @@ class FakeAPI:
         self.session = SimpleNamespace(close=lambda: None)
         self.calls = []
         self.fail_at = None
+        self.ignore_year_filter = False
         self.lookups = {
             '/api/tercih-kilavuz/universiteler': [{'universiteId': 42, 'universiteAdi': 'Deneme Üniversitesi'}],
             '/api/tercih-kilavuz/universite-iller': [{'ilKodu': 999, 'ilAdi': 'KIBRIS'}],
@@ -55,6 +56,9 @@ class FakeAPI:
         score = payload['filters']['puanTuru']
         rows = self.programs if 'tercih-kilavuz' in endpoint else self.nets
         rows = [row for row in rows if row['puanTuru'] == score]
+        year = payload['filters'].get('yil')
+        if year is not None and not self.ignore_year_filter:
+            rows = [row for row in rows if row['yil'] == year]
         size, page = payload['size'], payload['page']
         selected = rows[page * size:(page + 1) * size]
         pages = (len(rows) + size - 1) // size
@@ -108,6 +112,24 @@ class BotTests(unittest.TestCase):
         self.assertEqual(body.read_text(), '[]')
         self.assertEqual(self.api.calls, [])
 
+    def test_archive_progress_does_not_count_raw_publication_records_early(self):
+        self.args.count_archived_records = False
+        self.args.pending_publication = True
+        self.api.args = self.args
+        self.api.bot = Mock()
+        self.api.bot.should_stop.return_value = False
+        with self.assertLogs(bot.LOG, level='INFO') as logs:
+            result = self.run_cycle()
+        self.api.bot.records.assert_not_called()
+        self.api.bot.progress.assert_any_call(2, 2, 'İndirme: programs SAY')
+        self.assertEqual(result['collection']['pages'], 15)
+        self.assertEqual(result['collection']['records'], 9)
+        self.assertGreaterEqual(result['collection']['seconds'], 0)
+        self.assertIn('YÖK Atlas arşivi hazır. Sayfa=15, kayıt=9,', logs.output[-2])
+        state = bot.read_json(self.root / 'state.json')
+        self.assertEqual(state['pending_publication'], result['snapshot_id'])
+        self.assertIsNone(state['active_snapshot'])
+
     def test_database_failure_resumes_import_without_http_calls(self):
         self.args.archive_only = False
         with patch.object(bot, 'import_archive', side_effect=RuntimeError('DB unavailable')):
@@ -119,6 +141,34 @@ class BotTests(unittest.TestCase):
         self.assertEqual(result['phase'], 'completed')
         self.assertEqual(self.api.calls, [])
         self.assertTrue(ingest.called)
+
+    def test_selected_year_rejects_other_years_before_import(self):
+        self.args.year = 2025
+        self.args.archive_only = False
+        self.api.ignore_year_filter = True
+        with patch.object(bot, 'import_archive') as ingest:
+            with self.assertRaisesRegex(ValueError, '2025 yılı filtresine uymadı'):
+                self.run_cycle()
+            ingest.assert_not_called()
+
+    def test_unavailable_historical_year_does_not_import(self):
+        self.args.year = 2022
+        self.args.archive_only = False
+        with patch.object(bot, 'import_archive') as ingest:
+            with self.assertRaisesRegex(ValueError, '2022 yılı için'):
+                self.run_cycle()
+            ingest.assert_not_called()
+
+    def test_resume_requires_the_same_year(self):
+        self.args.year = 2025
+        self.api.fail_at = ('/api/netler/search', 'SAY', 0)
+        with self.assertRaises(bot.Paused):
+            self.run_cycle()
+        self.args.year = 2024
+        self.api.calls.clear()
+        with self.assertRaisesRegex(ValueError, 'Aktif arşivin yılı'):
+            self.run_cycle()
+        self.assertEqual(self.api.calls, [])
 
     def test_snapshot_totals_change_preserves_partial_and_starts_fresh_next_time(self):
         original = self.api.fetch
@@ -182,9 +232,12 @@ class BotTests(unittest.TestCase):
         self.addCleanup(api.session.close)
         raw = b'[ {"test": 1} ]'
         response = SimpleNamespace(status_code=200, headers={'Content-Type': 'application/json'}, content=raw)
-        with patch.object(api.session, 'request', side_effect=[requests.Timeout(), response]) as request, patch.object(bot.time, 'sleep'):
+        with patch.object(api.session, 'request', side_effect=[requests.Timeout(), response]) as request, \
+                patch.object(bot.time, 'sleep'), self.assertLogs(bot.LOG, level='WARNING') as logs:
             self.assertEqual(api.fetch('GET', '/test', None), raw)
         self.assertEqual(request.call_count, 2)
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn('GET /test: Timeout. 2.0 sn sonra tekrar denenecek', logs.output[0])
 
     def test_wrong_page_or_nonfinite_json_is_rejected(self):
         payload = {'filters': {'puanTuru': 'SAY'}, 'page': 0, 'size': 2}
@@ -251,6 +304,9 @@ class PostgreSQLTests(unittest.TestCase):
         snapshot = self.snapshot()
         result = loader.import_archive(snapshot, self.env)
         self.assertEqual(result['status'], 'completed')
+        monitor = SimpleNamespace(_exec=self.admin.execute)
+        manifest = bot.read_json(snapshot / 'manifest.json')
+        self.assertTrue(bot._catalog_in_database(monitor, snapshot, manifest, api_publication=False))
         self.assertEqual(self.scalar('SELECT count(*) FROM core.program_versions'), 3)
         self.assertEqual(self.scalar('SELECT count(*) FROM core.net_results'), 3)
         self.assertEqual(self.scalar('SELECT array_agg(DISTINCT yil ORDER BY yil) FROM core.net_results'), [2023, 2024, 2025])
@@ -381,6 +437,25 @@ class PostgreSQLTests(unittest.TestCase):
         self.assertIsNone(state['active_snapshot'])
         self.assertEqual(self.scalar('SELECT count(*) FROM core.program_versions'),3)
         self.assertEqual(self.scalar('SELECT status FROM quality.data_quality_checks'),'passed')
+
+    def test_selected_year_limits_database_writes(self):
+        self.args.archive_only = False
+        self.args.env_file = self.env
+        self.args.year = 2026
+        with patch.object(bot, 'API', return_value=self.api):
+            result = bot.cycle(bot.archive_root(self.root, self.args.year), self.args)
+        self.assertEqual(result['partitions']['net_results/SAY']['rows'], 0)
+        self.assertEqual(self.scalar('SELECT array_agg(DISTINCT yil) FROM staging.programs'), [2026])
+        self.assertEqual(self.scalar('SELECT count(*) FROM staging.net_results'), 0)
+
+        self.args.year = 2025
+        self.api.calls.clear()
+        with patch.object(bot, 'API', return_value=self.api):
+            result = bot.cycle(bot.archive_root(self.root, self.args.year), self.args)
+        self.assertEqual(result['partitions']['net_results/SAY']['rows'], 1)
+        self.assertFalse(any(path.startswith('/api/tercih-kilavuz/') for path, _, _ in self.api.calls))
+        self.assertEqual(self.scalar('SELECT array_agg(DISTINCT yil) FROM staging.net_results'), [2025])
+        self.assertEqual(self.scalar("SELECT array_agg(DISTINCT (record->>'yil')::integer) FROM raw.source_records WHERE source_entity='net_results'"), [2025])
 
     def test_same_year_net_links_and_empty_numeric_values_are_handled(self):
         for row in self.api.programs:

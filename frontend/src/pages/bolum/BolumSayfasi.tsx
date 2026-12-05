@@ -13,8 +13,8 @@ import { SiteBasligi } from '../../components/SiteBasligi';
 import { PT_ADI } from '../../data/sabitler';
 import type { ProgramOzet } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { DIL, puanYaz, sayi, t } from '../../i18n';
-import { GRUP } from '../../lib/bolumler';
+import { DIL, puanYaz, sayi, t, isim } from '../../i18n';
+import { dilEtiketi, dilIkizleri, GRUP, programEkleri } from '../../lib/bolumler';
 import { dilListesi } from '../../lib/metin';
 import { siraFarki, siraFarkiTers } from '../../lib/sira';
 import { kaynakYazisi } from '../../lib/kaynak';
@@ -39,7 +39,7 @@ export function BolumSayfasi() {
   const { veri, hata, yukleniyor } = useVeri(() => bolumDetayiGetir(slug), [slug]);
 
   useEffect(() => {
-    if (veri) document.title = `${t(veri.ad)} · ÜniRota`;
+    if (veri) document.title = `${isim(veri.ad)} · ÜniRota`;
     return () => {
       document.title = 'ÜniRota';
     };
@@ -58,7 +58,7 @@ function BolumIcerik({ b }: { b: BolumDetay }) {
   const grup = GRUP.get(b.grup)!;
   const anaPt = b.puanTurleri[0];
   const siraAdresi = `/sira?${new URLSearchParams({ ...(anaPt !== 'SAY' ? { pt: anaPt } : {}), b: b.ad })}`;
-  const araAdresi = `/ara?${new URLSearchParams({ q: t(b.ad), ...(b.puanTurleri.length === 1 ? { pt: anaPt } : {}) })}`;
+  const araAdresi = `/ara?${new URLSearchParams({ q: isim(b.ad), ...(b.puanTurleri.length === 1 ? { pt: anaPt } : {}) })}`;
 
   return (
     <>
@@ -76,7 +76,7 @@ function BolumIcerik({ b }: { b: BolumDetay }) {
                 <Link to={`/bolumler?g=${b.grup}`}>{t(grup.ad)}</Link>
               </p>
             )}
-            <h1>{t(b.ad)}</h1>
+            <h1>{isim(b.ad)}</h1>
             <p className="bl-cumle">
               {b.ilSayisi > 1
                 ? t('Türkiye’de {u} üniversitede, {i} şehirde okutuluyor.', { u: sayi(b.universiteSayisi), i: sayi(b.ilSayisi) })
@@ -85,7 +85,7 @@ function BolumIcerik({ b }: { b: BolumDetay }) {
             <ul className="rozetler" aria-label={t('Puan türü')}>
               {b.puanTurleri.map((pt) => (
                 <li key={pt}>
-                  {t(PT_ADI[pt])} ({pt})
+                  {PT_ADI[pt]}
                 </li>
               ))}
             </ul>
@@ -294,6 +294,7 @@ function OkulListesi({ b }: { b: BolumDetay }) {
     else l.sort((a, c) => siraFarki(a.tabanSira, c.tabanSira));
     return l;
   }, [ilsiz, il, sirala]);
+  const ikizler = useMemo(() => dilIkizleri(b.programlar), [b.programlar]);
 
   return (
     <section className="kart bl-okullar" aria-labelledby="bl-ok-b">
@@ -301,7 +302,7 @@ function OkulListesi({ b }: { b: BolumDetay }) {
       <p className="kart-alt">{t('Şehir ne kadar yüksekse o kadar çok program var. Bir şehre dokun, liste o şehre göre süzülsün.')}</p>
       <Harita3B
         veri={haritaVerisi}
-        etiket={t('{b} bölümünün okunduğu şehirler', { b: t(b.ad) })}
+        etiket={t('{b} bölümünün okunduğu şehirler', { b: isim(b.ad) })}
         tip={(plaka) =>
           `<b>${esc(ilAdi.get(plaka) ?? '')}</b>${esc(t('{n} program', { n: sayi(ilSayilari[plaka] ?? 0) }))}<br><span class="tk">${esc(
             il === plaka ? t('Dokun: bütün şehirleri göster') : t('Dokun: listeyi bu şehre göre süz'),
@@ -377,7 +378,7 @@ function OkulListesi({ b }: { b: BolumDetay }) {
       ) : (
         <ul className="bl-satirlar">
           {liste.slice(0, goster).map((x) => (
-            <ProgramSatiri key={x.id} x={x} />
+            <ProgramSatiri key={x.id} x={x} ikiz={ikizler.has(x.universiteId)} />
           ))}
         </ul>
       )}
@@ -393,7 +394,8 @@ function OkulListesi({ b }: { b: BolumDetay }) {
   );
 }
 
-function ProgramSatiri({ x }: { x: ProgramOzet }) {
+function ProgramSatiri({ x, ikiz }: { x: ProgramOzet; ikiz: boolean }) {
+  const dil = dilEtiketi(x.ogretimDili, ikiz, t);
   return (
     <li>
       <Link className="bl-satir" to={`/program/${x.id}`}>
@@ -401,8 +403,10 @@ function ProgramSatiri({ x }: { x: ProgramOzet }) {
           <b>{x.universiteAd}</b>
           <small>
             {x.ilAd} · {t(x.tur)}
+            {x.puanTuru === 'TYT' ? ` · ${t('2 yıllık önlisans')}` : ''}
             {x.burs ? ` · ${t(x.burs)}` : ''}
-            {x.ogretimDili !== 'Türkçe' ? ` · ${t(x.ogretimDili)}` : ''}
+            {dil ? ` · ${dil}` : ''}
+            {programEkleri(x.ad).map((e) => ` · ${t(e)}`).join('')}
           </small>
         </span>
         <span className="bl-satir-sayi">
@@ -446,7 +450,7 @@ function Egilim({ b }: { b: BolumDetay }) {
     }
     return [...m]
       .sort((a, c) => a[0] - c[0])
-      .map(([yil, o]) => ({ yil, orta: Math.round(ortanca(o.tb) / 10) * 10, kontenjan: o.k, yerlesen: o.y }));
+      .map(([yil, o]) => ({ yil, orta: o.tb.length ? Math.round(ortanca(o.tb) / 10) * 10 : null, kontenjan: o.k, yerlesen: o.y }));
   }, [b]);
 
   const siraAyar = useMemo(
@@ -460,6 +464,7 @@ function Egilim({ b }: { b: BolumDetay }) {
           name: t('Ortanca taban sıra'),
           type: 'line',
           data: yillar.map((y) => y.orta),
+          connectNulls: true,
           symbolSize: 10,
           lineStyle: { width: 3, color: r.blue },
           itemStyle: { color: r.blue },
@@ -499,11 +504,14 @@ function Egilim({ b }: { b: BolumDetay }) {
     [yillar, r],
   );
 
-  const ilk = yillar[0];
-  const son = yillar[yillar.length - 1];
-  if (!ilk || !son) return null;
+  // Hiçbir programı taban sıra vermeyen yıl (ör. YÖK Atlas o yıl sıra açıklamadı) çizgide boş kalır; 0 sayılmaz.
+  const sirali = yillar.filter((y): y is typeof y & { orta: number } => y.orta !== null);
+  const ilk = sirali[0];
+  const son = sirali[sirali.length - 1];
+  const sonYil = yillar[yillar.length - 1];
+  if (!ilk || !son || !sonYil) return null;
   const degisim = ilk.orta ? (son.orta - ilk.orta) / ilk.orta : 0;
-  const doluluk = son.kontenjan ? Math.min(1, son.yerlesen / son.kontenjan) : null;
+  const doluluk = sonYil.kontenjan ? Math.min(1, sonYil.yerlesen / sonYil.kontenjan) : null;
   const yorum =
     degisim < -0.04
       ? t('Son dört yılda bu bölüme girmek zorlaştı: ortanca taban sıra {a} → {b}.', { a: sayi(ilk.orta), b: sayi(son.orta) })
@@ -516,13 +524,13 @@ function Egilim({ b }: { b: BolumDetay }) {
       <h2 id="bl-eg-b">{t('Bu bölüm yıllar içinde nasıl değişti?')}</h2>
       <p className="bl-yorum">
         {yorum}{' '}
-        {doluluk !== null && t('{y} yılında kontenjanın %{d} kadarı doldu.', { y: son.yil, d: Math.round(doluluk * 100) })}
+        {doluluk !== null && t('{y} yılında kontenjanın %{d} kadarı doldu.', { y: sonYil.yil, d: Math.round(doluluk * 100) })}
       </p>
       <div className="iki-sutun">
         <div>
           <h3 className="bl-alt-b">{t('Ortanca taban sıra')}</h3>
           <p className="kart-alt">{t('Bütün okulların ortası. Sayı küçüldükçe girmek zorlaşır.')}</p>
-          <Grafik ayarlar={siraAyar} yukseklik={260} etiket={t('Ortanca taban sıra: {v}', { v: yillar.map((y) => `${y.yil} ${sayi(y.orta)}`).join(', ') })} />
+          <Grafik ayarlar={siraAyar} yukseklik={260} etiket={t('Ortanca taban sıra: {v}', { v: yillar.map((y) => `${y.yil} ${y.orta === null ? '–' : sayi(y.orta)}`).join(', ') })} />
         </div>
         <div>
           <h3 className="bl-alt-b">{t('Kontenjan ve yerleşen')}</h3>
@@ -553,7 +561,7 @@ function BenzerBolumler({ b }: { b: BolumDetay }) {
         {benzer.map((x) => (
           <li key={x.slug}>
             <Link to={`/bolum/${x.slug}`}>
-              {t(x.ad)} <small className="num">{t('{n} okul', { n: sayi(x.universiteSayisi) })}</small>
+              {isim(x.ad)} <small className="num">{t('{n} okul', { n: sayi(x.universiteSayisi) })}</small>
             </Link>
           </li>
         ))}

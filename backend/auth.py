@@ -207,6 +207,18 @@ def logout(request: Request) -> Response:
     return response
 
 
+@router.get("/api/admin/users", response_model=list[CreatedUser],
+            dependencies=[Depends(require_auth_admin_key)],
+            summary="Site hesaplarını listele")
+def list_users() -> list[CreatedUser]:
+    with auth_connection("atlas_auth_admin", read_only=True) as conn:
+        users = conn.execute(
+            """SELECT id, username, is_active, created_at
+               FROM auth.users ORDER BY id"""
+        ).fetchall()
+    return [CreatedUser(**user) for user in users]
+
+
 @router.post("/api/admin/users", status_code=201, dependencies=[Depends(require_auth_admin_key)],
              summary="Yetkili yönetim işlemiyle hesap oluştur",
              responses={401: {"description": "Geçersiz yönetim anahtarı"},

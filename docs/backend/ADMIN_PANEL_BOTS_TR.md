@@ -5,7 +5,7 @@ SEGE ve URAP için PDF runner komutları, ayarlar, bağımlılık kurulumu ve mi
 `python -m scraper.panel_sege` ve `python -m scraper.panel_urap` komutlarıdır.
 Bu iki bot runner ortamında ek `pdfplumber` bağımlılığını gerektirir.
 
-Bot kodları sunucuda `/home/celal/yokatlas` altında bulunur. Panelin runner
+Bot kodları sunucuda `/opt/yokatlas-admin/repo` altında bulunur. Panelin runner
 konteynerinde aynı klasör `/repo` olarak görünür. İki bot da Python 3.12 ve
 mevcut kütüphanelerle çalışır; tarayıcı veya ek paket gerekmez.
 

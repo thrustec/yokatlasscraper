@@ -12,7 +12,10 @@ import tempfile
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from psycopg import Error as DatabaseError, sql
+from psycopg.types.json import Jsonb
 
+from scraper import freshness
 from scraper.bot import process_lock
 from scraper.report_parsers import PARSER_VERSION, REPORTS, ReportError, name_key, parse_report, stopped, validate_extraction
 from scripts.database.load_archive import canonical, read_env
@@ -20,6 +23,7 @@ from scripts.database.load_archive import canonical, read_env
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PDF_BYTES = 40 * 1024 * 1024
+PDF_HEADERS = {'User-Agent': 'YOKAtlas-Report-Bot/1.0', 'Accept': 'application/pdf', 'Accept-Encoding': 'identity'}
 
 
 def local_path(value):
@@ -62,7 +66,22 @@ def read_pdf(path):
     return _pdf(path.read_bytes())
 
 
-def download_pdf(report_id, monitor=None):
+def _report_revision(report_id, headers):
+    return freshness.http_revision(headers, allow_last_modified=REPORTS[report_id]['bot'] == 'sege')
+
+
+def _probe_report_revision(report_id):
+    try:
+        with requests.head(REPORTS[report_id]['url'], allow_redirects=False, stream=True, timeout=(5, 8),
+                           headers={**PDF_HEADERS, 'Cache-Control': 'no-cache'}) as response:
+            if response.status_code == 200:
+                return _report_revision(report_id, response.headers)
+    except requests.RequestException:
+        pass
+    return None
+
+
+def download_pdf(report_id, monitor=None, *, revision=None):
     url = REPORTS[report_id]['url']
     stopped(monitor)
     failed_id = next((r['failed_id'] for r in monitor.retry_requests if r['request_key'] == url), None) if monitor else None
@@ -74,7 +93,7 @@ def download_pdf(report_id, monitor=None):
                     or parts.username or parts.password or parts.port not in (None, 443)):
                 raise ReportError('PDF bağlantısı beklenen resmî kaynak dışına yönlendiriyor.')
             with requests.get(target, stream=True, allow_redirects=False, timeout=(10, 45),
-                              headers={'User-Agent': 'YOKAtlas-Report-Bot/1.0', 'Accept': 'application/pdf'}) as response:
+                              headers=PDF_HEADERS) as response:
                 if response.status_code in (301, 302, 303, 307, 308):
                     target = urljoin(target, response.headers.get('Location', ''))
                     continue
@@ -88,6 +107,10 @@ def download_pdf(report_id, monitor=None):
                         raise ReportError('PDF 40 MB sınırını aşıyor.')
                     chunks.append(chunk)
                 body = _pdf(b''.join(chunks))
+                if revision is not None and target == url:
+                    captured = _report_revision(report_id, response.headers)
+                    if captured and captured.get('content_length', str(len(body))) == str(len(body)):
+                        revision.update(captured)
                 break
         else:
             raise ReportError('PDF kaynağında çok fazla yönlendirme var.')
@@ -133,9 +156,11 @@ def read_archive(archive, report_id):
 def archive_report(root, report_id, *, pdf_path=None, offline=False, monitor=None):
     stopped(monitor)
     base = root / report_id
+    revision = {}
     if offline:
         try:
-            sha = json.loads((base / 'latest.json').read_text())['source_sha256']
+            latest = json.loads((base / 'latest.json').read_text())
+            sha = latest['source_sha256']
             if not isinstance(sha, str) or not re.fullmatch('[0-9a-f]{64}', sha):
                 raise ValueError
             body = read_pdf(base / sha / 'source.pdf')
@@ -146,8 +171,12 @@ def archive_report(root, report_id, *, pdf_path=None, offline=False, monitor=Non
     elif pdf_path:
         body = read_pdf(pdf_path)
     else:
-        body = download_pdf(report_id, monitor)
+        body = download_pdf(report_id, monitor, revision=revision)
     sha = hashlib.sha256(body).hexdigest()
+    if not offline:
+        latest = {'source_sha256': sha}
+        if revision:
+            latest.update(source_url=REPORTS[report_id]['url'], source_revision=revision)
     folder = base / sha
     source = folder / 'source.pdf'
     if source.exists():
@@ -172,13 +201,13 @@ def archive_report(root, report_id, *, pdf_path=None, offline=False, monitor=Non
         meta = {**receipt, 'report_id': report_id, 'parser_version': PARSER_VERSION, 'phase': 'downloaded'}
         write_json(archive / 'manifest.json', meta)
         # The source survives a parser failure; an offline retry needs no new HTTP request.
-        write_json(base / 'latest.json', {'source_sha256': sha})
+        write_json(base / 'latest.json', latest)
         data = parse_report(source, report_id, monitor)
         encoded = canonical(data).encode('utf-8')
         atomic_write(archive / 'extraction.json', encoded)
         meta.update(phase='parsed', extracted_sha256=hashlib.sha256(encoded).hexdigest(), counts=data['counts'])
         write_json(archive / 'manifest.json', meta)
-    write_json(base / 'latest.json', {'source_sha256': sha})
+    write_json(base / 'latest.json', latest)
     return archive
 
 
@@ -220,7 +249,6 @@ def _aliases(aliases, universities):
 
 
 def import_report(archive, report_id, *, aliases=None, monitor=None):
-    from psycopg.types.json import Jsonb
     meta, data = read_archive(archive, report_id)
     spec = REPORTS[report_id]
     stopped(monitor)
@@ -318,7 +346,7 @@ def import_report(archive, report_id, *, aliases=None, monitor=None):
                           'records': len(data['records']), 'new_records': len(data['records']) if inserted else 0,
                           'counts': data['counts'], 'issues': sorted(issues)}
                 cur.execute("UPDATE raw.ingestion_runs SET status=%s,completed_at=now(),details=details || %s WHERE ingestion_run_id=%s",
-                            (result['status'], Jsonb(result), run_id))
+                            (result['status'], Jsonb({**result, 'university_aliases': aliases or {}}), run_id))
         except BaseException as exc:
             message = str(exc) if isinstance(exc, ReportError) else 'Aktarım durduruldu.' if isinstance(exc, KeyboardInterrupt) else f'Veritabanı aktarımı başarısız ({type(exc).__name__}).'
             cur.execute("UPDATE raw.ingestion_runs SET status=%s,completed_at=now(),details=details || %s WHERE ingestion_run_id=%s",
@@ -329,7 +357,55 @@ def import_report(archive, report_id, *, aliases=None, monitor=None):
     return result
 
 
-def run(bot_id, settings, monitor=None):
+def _report_published(report_id, sha, aliases):
+    spec = REPORTS[report_id]
+    table = 'sege_results' if spec['bot'] == 'sege' else 'urap_rankings'
+    with db_connect() as conn, conn.cursor() as cur:
+        cur.execute(sql.SQL('''SELECT EXISTS (
+            SELECT 1 FROM staging.report_publications p
+            JOIN raw.report_documents d USING (document_id, report_id)
+            JOIN LATERAL (
+                SELECT status, details FROM raw.ingestion_runs
+                WHERE source_system=d.source_system AND scraper_version=d.parser_version
+                  AND details->>'report_id'=d.report_id
+                ORDER BY ingestion_run_id DESC LIMIT 1
+            ) r ON true
+            WHERE d.report_id=%s AND d.source_url=%s AND d.edition=%s
+              AND d.source_sha256=%s AND d.parser_version=%s AND r.status='completed'
+              AND r.details->>'document_id'=d.document_id::text
+              AND r.details->'university_aliases'=%s
+              AND (SELECT count(*) FROM {} WHERE document_id=d.document_id)=%s
+        )''').format(sql.Identifier('staging', table)),
+                    (report_id, spec['url'], spec['edition'], sha, PARSER_VERSION,
+                     Jsonb(aliases), sum(spec['counts'].values())))
+        return cur.fetchone()[0]
+
+
+def _skip_report(root, report_id, aliases, monitor, existing_report):
+    spec = REPORTS[report_id]
+    base = root / report_id
+    try:
+        latest = json.loads((base / 'latest.json').read_text())
+    except (OSError, ValueError):
+        latest = {}
+    sha = latest.get('source_sha256') if isinstance(latest, dict) else None
+    previous = None
+    if isinstance(sha, str) and re.fullmatch('[0-9a-f]{64}', sha) and latest.get('source_url') == spec['url']:
+        previous = latest.get('source_revision')
+
+    def verify_database():
+        try:
+            if existing_report is not None:
+                return existing_report(base / sha / PARSER_VERSION) is not None
+            return _report_published(report_id, sha, aliases)
+        except (DatabaseError, ReportError, OSError, ValueError):
+            return False
+
+    return freshness.should_skip(monitor, report_id, previous, lambda: _probe_report_revision(report_id),
+                                 verify_database=verify_database)
+
+
+def run(bot_id, settings, monitor=None, *, existing_report=None):
     allowed = {'rapor', 'arsiv_dizini', 'sadece_arsiv', 'pdf_dosyasi', 'cevrimdisi', 'universite_eslemeleri'}
     if not isinstance(settings, dict) or set(settings) - allowed:
         raise ReportError('Bilinmeyen rapor botu ayarı var.')
@@ -353,19 +429,25 @@ def run(bot_id, settings, monitor=None):
     if (not isinstance(aliases, dict) or any(not isinstance(name, str) or not name_key(name)
             or type(code) is not int or not 0 < code <= 9223372036854775807 for name, code in aliases.items())):
         raise ReportError('Üniversite eşlemeleri bir nesne olmalı.')
+    archive_only = settings.get('sadece_arsiv', False)
+    offline = settings.get('cevrimdisi', False)
+    check_source = (not offline and not pdf_path and (not archive_only or existing_report is not None)
+                    and freshness.scheduled(monitor))
     results = []
     with process_lock(root):
         for report_id in reports:
             if monitor:
                 monitor.log(REPORTS[report_id]['title'])
-            archive = archive_report(root, report_id, pdf_path=pdf_path,
-                                     offline=settings.get('cevrimdisi', False), monitor=monitor)
-            if settings.get('sadece_arsiv', False):
-                _, data = read_archive(archive, report_id)
-                result = {'report_id': report_id, 'status': 'archived', 'counts': data['counts'],
-                          'records': len(data['records']), 'published': False}
+            if check_source and _skip_report(root, report_id, aliases, monitor, existing_report):
+                result = {'report_id': report_id, 'status': freshness.SKIPPED_UNCHANGED}
             else:
-                result = import_report(archive, report_id, aliases=aliases, monitor=monitor)
+                archive = archive_report(root, report_id, pdf_path=pdf_path, offline=offline, monitor=monitor)
+                if archive_only:
+                    _, data = read_archive(archive, report_id)
+                    result = {'report_id': report_id, 'status': 'archived', 'counts': data['counts'],
+                              'records': len(data['records']), 'published': False}
+                else:
+                    result = import_report(archive, report_id, aliases=aliases, monitor=monitor)
             results.append(result)
             if monitor:
                 monitor.summary(reports=results)

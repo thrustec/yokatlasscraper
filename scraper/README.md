@@ -1,14 +1,17 @@
-# YÖK Atlas botu
+# Veri toplama botları
 
-SEGE/URAP PDF botları için [kurulum, CLI ve panel rehberini](../docs/backend/SEGE_URAP_BOTS_TR.md)
-kullan. Komutlar `python -m scraper.report_bot sege` ve `python -m scraper.report_bot urap`;
-ilk denemede `--archive-only` eklenebilir. Panel girişleri `scraper.panel_sege` ve
-`scraper.panel_urap` modülleridir.
+| Kaynak | Kod ve giriş noktası |
+| --- | --- |
+| YÖK Atlas | [Toplayıcı](bot.py) ve [RAW panel girişi](data_api/panel.py). |
+| TÜİK | [Panel girişi](panel_tuik.py), [toplama ve aktarım](../backend/tuik_jobs.py) ve [RAW istemcisi](data_api/tuik.py). |
+| SEGE ve URAP | [Ortak PDF botu](report_bot.py) ve [SEGE](panel_sege.py) / [URAP](panel_urap.py) panel girişleri. |
+| OpenAlex | [Komut satırı](data_api/cli.py) ve [toplayıcı](data_api/collect.py). |
 
-Merve'nin sunucudaki ortak admin paneli için
-[iki botun kurulum ve ayar rehberini](../docs/backend/ADMIN_PANEL_BOTS_TR.md)
-kullan. Panel girişleri `scraper.panel_yokatlas` ve `scraper.panel_tuik`
-modülleridir. Aşağıdaki komutlar panelden bağımsız CLI kullanımı içindir.
+Komutları depo kökünden çalıştır. SEGE ve URAP seçenekleri için
+`python -m scraper.report_bot --help`, OpenAlex seçenekleri için
+`python -m scraper.data_api.cli --help` komutunu kullan.
+
+## YÖK Atlas botu
 
 Bot bütün veri gruplarını sırayla toplar: üniversiteler, program grupları, konumlar, beş puan türündeki programlar ve netler. Tablo seçme arayüzü gerekmez. `status` komutu hangi grupta/sayfada olduğunu gösterir. Koşullar, program yanıtından ilgili ilişki tablolarına ayrıştırılır; `api.*` görünümlerine ayrıca veri yazılmaz.
 
@@ -123,17 +126,6 @@ outputs/yokatlas_bot/
 ```
 
 JSON dosyaları ve makbuzları birlikte yedeklenmeli. Otomatik silme politikası yok; disk kapasitesi ve yedekleme sunucu işletiminde izlenmeli. Arşivler varsayılan olarak Git tarafından dışlanır.
-
-## Linux / Windows sunucusu
-
-Linux için [systemd örneği](deploy/yokatlas-bot.service) hazır. Depo yolu `/opt/yokatlas-intelligence`, servis kullanıcısı `atlas`, env dosyası `/etc/yokatlas-bot.env` olarak örneklenmiştir; kuruluma göre düzenlenmeli. systemd arşiv dizinini `/var/lib/yokatlas-bot` altında oluşturur. Servis dosyası, işletim sistemi hesabı ve env dosyası hazırlanıp servis yöneticisine kurulmalıdır; geliştirme sırasında servis etkinleştirilmez.
-
-Windows'ta Görev Zamanlayıcı'ya sistem açılışında başlayan bir görev eklenebilir:
-
-- Program: deponun `.venv\Scripts\python.exe` dosyasının tam yolu.
-- Argümanlar: `-m scraper.bot run --continuous --root "D:\YOKAtlasData" --env-file "D:\Private\yokatlas-bot.env"`.
-- Başlangıç dizini: deponun tam yolu. Kullanıcı oturum açmasa da çalışacak servis hesabı seçilmeli.
-- Yeni örnek başlatmayı engelle, uzun görevleri süre doldu diye sonlandırma. Çıkış kodu 3 operatör incelemesi gerektirir; engellenen kaynağı sürekli yeniden başlatan bir kural ekleme.
 
 ## Testler ve mevcut sınırlar
 

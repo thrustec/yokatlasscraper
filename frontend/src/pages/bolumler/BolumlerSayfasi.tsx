@@ -8,7 +8,7 @@ import { SiteBasligi } from '../../components/SiteBasligi';
 import { PT_ADI, PUAN_TURLERI } from '../../data/sabitler';
 import type { PuanTuru } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { DIL, sayi, t } from '../../i18n';
+import { DIL, sayi, t, isim } from '../../i18n';
 import { BOLUM_GRUPLARI, siraKonumu, type BolumOzet } from '../../lib/bolumler';
 import { sade } from '../../lib/metin';
 import { siraFarki } from '../../lib/sira';
@@ -53,7 +53,7 @@ export function BolumlerSayfasi() {
     return (veri ?? []).filter((b) => {
       if (pt && !b.puanTurleri.includes(pt)) return false;
       if (!k.length) return true;
-      const metin = sade(`${b.ad} ${t(b.ad)}`);
+      const metin = sade(`${b.ad} ${isim(b.ad)}`);
       return k.every((x) => metin.includes(x));
     });
   }, [veri, q, pt]);
@@ -70,7 +70,7 @@ export function BolumlerSayfasi() {
     if (sirala === 'okul') l.sort((a, b) => b.universiteSayisi - a.universiteSayisi || a.ad.localeCompare(b.ad, 'tr'));
     else if (sirala === 'zor') l.sort((a, b) => siraFarki(a.enZor || null, b.enZor || null));
     else if (sirala === 'bos') l.sort((a, b) => b.bosYer - a.bosYer || a.ad.localeCompare(b.ad, 'tr'));
-    else l.sort((a, b) => t(a.ad).localeCompare(t(b.ad), YEREL_SIRA));
+    else l.sort((a, b) => isim(a.ad).localeCompare(isim(b.ad), YEREL_SIRA));
     return l;
   }, [aranan, g, sirala]);
 
@@ -81,7 +81,7 @@ export function BolumlerSayfasi() {
     if (sirala !== 'ad' || liste.length <= 24) return [{ harf: '', l: gorunen }];
     const m: { harf: string; l: BolumOzet[] }[] = [];
     for (const b of gorunen) {
-      const harf = t(b.ad).charAt(0).toLocaleUpperCase(DIL === 'en' ? 'en-US' : 'tr-TR');
+      const harf = isim(b.ad).charAt(0).toLocaleUpperCase(DIL === 'en' ? 'en-US' : 'tr-TR');
       const son = m[m.length - 1];
       if (son && son.harf === harf) son.l.push(b);
       else m.push({ harf, l: [b] });
@@ -131,7 +131,7 @@ export function BolumlerSayfasi() {
                 {t('Hepsi')}
               </button>
               {PUAN_TURLERI.map((x) => (
-                <button key={x} type="button" aria-pressed={pt === x} onClick={() => ayarla({ pt: x })} title={t(PT_ADI[x])}>
+                <button key={x} type="button" aria-pressed={pt === x} onClick={() => ayarla({ pt: x })} title={PT_ADI[x]}>
                   {x}
                 </button>
               ))}
@@ -234,7 +234,7 @@ function BolumKarti({ b, bosGoster }: { b: BolumOzet; bosGoster?: boolean }) {
       <Link className="bl-kart" to={`/bolum/${b.slug}`}>
         <BolumResmi grup={b.grup} />
         <span className="bl-kart-metin">
-          <b>{t(b.ad)}</b>
+          <b>{isim(b.ad)}</b>
           <small>
             {t('{u} üniversite · {i} şehir', { u: sayi(b.universiteSayisi), i: sayi(b.ilSayisi) })} · {b.puanTurleri.join(', ')}
           </small>

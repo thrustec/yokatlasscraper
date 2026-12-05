@@ -4,6 +4,7 @@ import { useOturum } from '../auth/OturumContext';
 import { DIL, dilDegistir, t } from '../i18n';
 import { koyuMu, temayiDegistir } from '../tema';
 import { Ikon } from './Ikon';
+import { ANALIZ_MENUSU, kilitSvg } from '../data/analizler';
 import { Logo } from './Logo';
 
 /**
@@ -47,7 +48,7 @@ export function SiteBasligi() {
         ÜniRota
       </Link>
       <nav className="links" aria-label={t('Site bölümleri')}>
-        <Baglantilar />
+        <Baglantilar acilir />
       </nav>
       <div className="tools">
         {kullanici ? (
@@ -93,7 +94,7 @@ export function SiteBasligi() {
 }
 
 /** Üst menünün bağlantıları; geniş ekranda satırda, telefonda açılır menüde. */
-function Baglantilar() {
+function Baglantilar({ acilir = false }: { acilir?: boolean }) {
   return (
     <>
       <Link to="/#harita">{t('Harita')}</Link>
@@ -101,11 +102,44 @@ function Baglantilar() {
       <NavLink to="/universiteler">{t('Üniversiteler')}</NavLink>
       <NavLink to="/bolumler">{t('Bölümler')}</NavLink>
       <NavLink to="/karsilastir">{t('Karşılaştır')}</NavLink>
-      <Link to="/#panolar">{t('Panolar')}</Link>
+      {acilir ? (
+        <div className="acilir">
+          <Link to="/#panolar" aria-haspopup="true">
+            {t('Analizler')} <span aria-hidden="true">▾</span>
+          </Link>
+          <AnalizListesi />
+        </div>
+      ) : (
+        <Link to="/#panolar">{t('Analizler')}</Link>
+      )}
       <NavLink className="cta" to="/sira">
         {t('Sıramla bak')}
       </NavLink>
     </>
+  );
+}
+
+/** "Analizler"in üstüne gelince (ya da klavyeyle odaklanınca) açılan liste. Herkese açıklar üstte; giriş isteyenlerde sağda kilit, giriş yapınca kilit açılır. */
+function AnalizListesi() {
+  const { kullanici } = useOturum();
+  return (
+    <div className="acilir-liste">
+      {ANALIZ_MENUSU().map((a) => (
+        <Link key={a.k} to={a.yol}>
+          <span className="acilir-metin">
+            <b>{t(a.ad)}</b>
+            <small>{t(a.aciklama)}</small>
+          </span>
+          {a.giris && (
+            <span
+              className={`acilir-kilit${kullanici ? ' acik' : ''}`}
+              title={kullanici ? t('Giriş yaptın') : t('Giriş ister')}
+              dangerouslySetInnerHTML={{ __html: kilitSvg(!!kullanici) }}
+            />
+          )}
+        </Link>
+      ))}
+    </div>
   );
 }
 

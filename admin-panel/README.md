@@ -81,7 +81,7 @@ Panel repodan ayrı bir klasöre de kurulabilir (ör. `/opt/yokatlas-admin/admin
    GRANT USAGE ON ALL SEQUENCES IN SCHEMA raw, quality TO atlas_admin_panel;
    ALTER DEFAULT PRIVILEGES FOR ROLE atlas_owner IN SCHEMA raw, staging, core, quality, api GRANT SELECT ON TABLES TO atlas_admin_panel;
    EOF
-   sed -i "s#^ADMIN_DATABASE_URL=.*#ADMIN_DATABASE_URL=postgresql://db_user:REPLACE_ME@postgres:5432/yokatlas_intelligence#" .env
+   sed -i "s#^ADMIN_DATABASE_URL=.*#ADMIN_DATABASE_URL=postgresql://atlas_admin_panel:$PANEL_PW@postgres:5432/yokatlas_intelligence#" .env
    unset PANEL_PW
    ```
 
@@ -163,6 +163,15 @@ with Bot.from_env() as bot:
 - Her çalışma için `raw.ingestion_runs` tablosuna da bir satır açılır (`source_system` = botun kısa adı). Bot ham veriyi `raw.api_responses` tablosuna yazarken `bot.ingestion_run_id` değerini kullanabilir. `bot.check` sonuçları `quality.data_quality_checks` tablosuna, `bot.quarantine` sonuçları `quality.quarantined_records` tablosuna yazılır.
 - Bot panel olmadan da çalışır (ör. `python scraper/x.py`). O zaman botkit sadece ekrana yazar, veritabanına bir şey yazmaz.
 
+## Site kullanıcıları
+
+Menüdeki **Site kullanıcıları → Site hesabı aç** düğmesi, ÜniRota ana sitesinde kullanılabilen
+bir hesap oluşturur. Panel, `POST /api/admin/users` çağrısını sunucudan gönderir; yönetim anahtarı
+tarayıcıya gitmez. `ATLAS_API_URL` ve `AUTH_ADMIN_API_KEY` sunucu ortamında tanımlı olmalıdır.
+Bağlantı eksikse işlem hata verir; geçici veya örnek hesap oluşturmaz. Aynı kullanıcı adıyla
+ikinci hesap açılamaz. Başarıdan sonra kullanıcı adı ve belirlenen parola bir kez gösterilir.
+Listeleme, hesap kapatma ve parola sıfırlama bu ekranın kapsamında değildir.
+
 ## E-posta ayarı (Gmail ile)
 
 1. Ekip için bir Gmail hesabı seçin ve hesapta 2 adımlı doğrulamayı açın.
@@ -188,7 +197,7 @@ Python 3.11+ ve erişilebilir bir PostgreSQL (veritabanı yedeği yüklenmiş ol
 ```bash
 cd admin-panel
 pip install -r requirements.txt
-export ADMIN_DATABASE_URL=postgresql://db_user:REPLACE_ME@localhost:5432/yokatlas_intelligence
+export ADMIN_DATABASE_URL=postgresql://kullanici:parola@localhost:5432/yokatlas_intelligence
 uvicorn adminpanel.web:app --port 8090        # bir terminalde
 python -m adminpanel.runner                    # ikinci terminalde
 python -m adminpanel.cli add-example-bot

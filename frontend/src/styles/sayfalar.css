@@ -229,10 +229,7 @@
 /* üniversite sayfası */
 .uni-kahraman{position:relative;border-radius:calc(var(--r) + 6px);overflow:hidden;background:linear-gradient(180deg,var(--s1),var(--s3));min-height:260px;display:grid;align-items:end}
 .uni-kampus{position:absolute;inset:0}
-.uni-gorsel-cizim,.uni-gorsel-cizim svg{display:block;width:100%;height:100%}
-.uni-gorsel{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0}
-.uni-gorsel[data-yuklendi="true"]{opacity:1}
-.uni-kampus .uni-gorsel{object-fit:cover;object-position:center 35%}
+.uni-kampus svg{width:100%;height:100%;display:block}
 .uni-baslik{position:relative;display:grid;gap:10px;padding:clamp(18px,3vw,32px);background:linear-gradient(0deg,var(--card) 0%,color-mix(in srgb,var(--card) 92%,transparent) 70%,transparent);margin-top:150px}
 .uni-baslik h1{font-family:var(--fd);font-weight:700;font-size:clamp(1.8rem,1.2rem + 2.6vw,3.2rem);letter-spacing:-.045em;line-height:1.02;margin:0;text-wrap:balance}
 
@@ -345,8 +342,8 @@ a.panel-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .uni-kart{display:grid;height:100%;background:var(--card);border-radius:var(--r);overflow:hidden;text-decoration:none;color:var(--ink);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
 .uni-kart:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 14px 30px rgba(29,26,58,.12)}
 .uni-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.uni-kart-resim{position:relative;display:block;height:120px;background:linear-gradient(180deg,var(--s1),var(--s3));overflow:hidden}
-.uni-kart-resim .uni-gorsel{inset:10px 0;margin:auto;width:calc(100% - 24px);max-width:180px;height:calc(100% - 20px);padding:8px;object-fit:contain;background:#fff;border-radius:var(--r-s)}
+.uni-kart-resim{display:block;height:120px;background:linear-gradient(180deg,var(--s1),var(--s3));overflow:hidden}
+.uni-kart-resim svg{width:100%;height:100%;display:block}
 .uni-kart-metin{display:grid;gap:4px;padding:14px 16px 16px;align-content:start}
 .uni-kart-metin b{font-size:1.05rem;line-height:1.25}
 .uni-kart-metin small{display:flex;gap:6px;align-items:center;color:var(--muted);font-weight:600;font-size:.88rem}
@@ -554,7 +551,8 @@ a.panel-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .bl-grup[aria-pressed="true"] .bl-daire{background:var(--blue)!important;color:var(--on-blue)}
 .bl-sayi-satir{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between}
 .bl-olcek{margin:0;display:flex;gap:10px;align-items:center;color:var(--muted);font-weight:600;font-size:.9rem}
-.bl-olcek-cubuk{display:inline-block;width:64px;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--coral),var(--yellow),var(--green));flex:none}
+.bl-olcek-cubuk{position:relative;display:inline-block;width:64px;height:8px;border-radius:99px;background:var(--bg-2);flex:none}
+.bl-olcek-cubuk::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:36%;border-radius:99px;background:var(--blue)}
 .bl-parca{display:grid;gap:10px}
 .bl-harf{margin:6px 0 0;font-family:var(--fd);font-weight:700;font-size:1.6rem;letter-spacing:-.03em;color:var(--blue);border-bottom:2px solid var(--line);padding-bottom:4px}
 .bl-izgara{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}
@@ -748,3 +746,49 @@ a.panel-kart:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .sira-enzor{margin-top:22px}
 .sira-enzor .enzor-il-k{display:none;color:var(--muted)}
 @media (max-width:640px){.sira-enzor .enzor-il{display:none}.sira-enzor .enzor-il-k{display:inline}.sira-enzor th,.sira-enzor td{padding-left:6px;padding-right:6px}.sira-enzor th{white-space:normal}}
+
+/* Üniversite logosu ve fotoğrafı (UniGorsel): yüklenene kadar görünmez, gelmezse kampüs çizimi kalır. */
+.uni-gorsel{opacity:0;transition:opacity .35s ease}
+.uni-gorsel.hazir{opacity:1}
+.uni-gorsel.foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uni-gorsel.logo{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:16px;padding:6px;box-shadow:0 6px 18px rgba(20,20,60,.14)}
+.uni-kahraman .uni-gorsel.foto{z-index:0}
+.uni-kahraman .uni-baslik{z-index:1}
+.uni-kart-resim{position:relative}
+.uni-kart-resim>span{display:block;width:100%;height:100%}
+.uni-kart-resim>span svg{width:100%;height:100%;display:block}
+.uni-kart-resim .uni-gorsel.logo{position:absolute;left:10px;bottom:10px;width:44px;height:44px;border-radius:12px;padding:4px}
+
+
+/* "Sıranla bak" formu (merve, 2 Ara): üstte sıra kutusu ve Göster düğmesi tek satırda, altında puan türü beş eşit
+   düğme olarak; seçili olan koyu mavi, diğerleri çerçeveli, böylece hangisinin seçili olduğu hemen anlaşılır. */
+@media (min-width:901px){
+  .sira-ana{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"s g" "p p";gap:14px 16px;align-items:end}
+  .sira-ana .sira-sira-alan{grid-area:s}
+  .sira-ana .sira-pt-alan{grid-area:p}
+  .sira-ana .go{grid-area:g}
+}
+.sira-ana .sira-kutu{font-size:1.4rem}
+.seg.seg-pt{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:0;border:0;background:transparent}
+.seg.seg-pt button{display:grid;align-content:center;justify-items:center;gap:2px;min-height:3.4rem;padding:6px 8px;border:2px solid var(--line);border-radius:var(--r-s);background:var(--bg);line-height:1.15;text-align:center}
+.seg.seg-pt button:hover{background:var(--bg-2)}
+.seg.seg-pt button small{font-size:.78rem;font-weight:700;opacity:.7;letter-spacing:.04em}
+.seg.seg-pt button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+@media (max-width:700px){.seg.seg-pt{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* İstihdam panosu: renk anlamları (yeşil = fırsat, kırmızı = dikkat) */
+.is-lejant{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-weight:700}
+.is-lejant li{display:flex;align-items:center;gap:8px}
+.is-lejant i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.is-lejant .yesil{background:var(--green)}.is-lejant .kirmizi{background:var(--coral)}.is-lejant .mavi{background:var(--blue)}
+.doluluk-liste.yesil .dl-cubuk{background:var(--green-soft)}.doluluk-liste.yesil .dl-cubuk i{background:var(--green)}
+.doluluk-liste.kirmizi .dl-cubuk{background:var(--coral-soft)}.doluluk-liste.kirmizi .dl-cubuk i{background:var(--coral)}
+td.is-art,td.is-azal{font-weight:700}
+.is-odak{margin:6px 0 10px}.is-odak button{display:inline-flex;align-items:center;gap:7px}.is-odak .nokta{width:12px;height:12px;border-radius:50%;display:inline-block}.is-odak .nokta.yesil{background:var(--green)}.is-odak .nokta.kirmizi{background:var(--coral)}.is-odak .nokta.mavi{background:var(--blue)}
+.icg-liste li p{margin:0}.icg-dayanak{color:var(--muted);font-weight:600;font-size:.84rem}
+.icg-liste li:not(.iyi):not(.dikkat){border-top-color:var(--muted)}
+.onay{display:inline-flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}.onay input{width:18px;height:18px;accent-color:var(--blue)}
+.oc-liste{list-style:none;margin:0;padding:0;display:grid;gap:12px}.oc-liste li{background:var(--bg);border-radius:var(--r-s);padding:14px 16px;border-left:4px solid var(--blue);font-weight:600}
+.oc-liste li small{display:block;color:var(--muted);font-size:.84rem;margin-top:4px}
+.gb-tablo{margin-top:10px}.gb-tablo th,.gb-tablo td{padding:11px 12px;border-bottom:1px solid var(--line);font-size:1rem}.gb-tablo thead th{font-size:.85rem;color:var(--muted);border-bottom:2px solid var(--line)}.gb-tablo tbody th{color:var(--ink);font-weight:700;text-align:left;white-space:normal}
+.gb-tablo thead th{white-space:normal;vertical-align:bottom}.gb-tablo thead th button{text-align:left}.gb-tablo .tur{display:block}.gb-tablo th,.gb-tablo td{padding:10px 8px}
+.disa-yil{display:inline-flex;gap:6px;align-items:center;font-weight:600;cursor:pointer}

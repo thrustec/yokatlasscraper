@@ -27,6 +27,7 @@ def targets(settings, retries):
 
 def run(bot):
     from backend import tuik_jobs as jobs
+    from scraper.freshness import SKIPPED_UNCHANGED
     os.environ.update(PGHOST='postgres', PGPORT='5432', PGDATABASE='yokatlas_intelligence')
     chosen = targets(bot.settings, bot.retry_requests)
     bot.progress(0, len(chosen), 'TÜİK: katalog doğrulaması')
@@ -50,7 +51,8 @@ def run(bot):
             raise RuntimeError((result or {}).get('message') or 'TÜİK aktarımı tamamlanamadı.')
         if result['status'] == 'completed_with_issues':
             raise ValueError('Aktarım bitti; kalite/il eşleme uyarılarını inceleyin.')
-        bot.log(f"TÜİK tamamlandı: {result['records']} gözlem, {result['staged_records']} il kaydı.")
+        if result.get('freshness_status') != SKIPPED_UNCHANGED:
+            bot.log(f"TÜİK tamamlandı: {result['records']} gözlem, {result['staged_records']} il kaydı.")
 
 
 def main():

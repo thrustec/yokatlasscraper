@@ -115,7 +115,7 @@ export const MAPS=(function(){
       if(d.fit&&d.home!=null&&d.ring){const [hx,hy]=P2(ILM[d.home][1],ILM[d.home][0]),rr=d.ring.km/11.1*1.3;let W=Math.max(44,2*rr),H=2*rr;const rc=svg.getBoundingClientRect(),asp=(rc.width||4)/(rc.height||2);if(W/H<asp)W=H*asp;else H=W/asp;
         if(W<VB0[2]&&H<VB0[3])base=[hx-W/2,hy-H/2,W,H]}
       const k=base[2]/VB0[2];if(!FC&&prev.join()!==base.join())animVB(base);
-      svg.querySelectorAll('.pv2 path').forEach(el=>{const p=+el.dataset.p,b=binOf(hk(d.vals[p]||0));el.style.fill=p===d.home?'var(--blue)':b<0?'var(--m-top)':`var(${RAMP[b]})`});
+      svg.querySelectorAll('.pv2 path').forEach(el=>{const p=+el.dataset.p,b=binOf(hk(d.vals[p]||0));el.style.fill=p===d.home?'var(--blue)':d.yok&&d.yok.has(p)?'var(--m-yok)':b<0?'var(--m-top)':`var(${RAMP[b]})`});
       const A=svg.querySelector('.arcs2');A.innerHTML='';
       if(d.home!=null&&d.ring){const [hx,hy]=P2(ILM[d.home][1],ILM[d.home][0]);A.innerHTML=`<circle class="ring2" cx="${hx.toFixed(2)}" cy="${hy.toFixed(2)}" r="${(d.ring.km/11.1).toFixed(2)}"/>`}
       if(d.home!=null&&d.arcs){const [hx,hy]=P2(ILM[d.home][1],ILM[d.home][0]);
@@ -162,8 +162,8 @@ export const MAPS=(function(){
     const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(30,1,.2,4000);
     const amb=new THREE.AmbientLight(0xffffff,.8);const dl=new THREE.DirectionalLight(0xffffff,.5);dl.position.set(-60,140,90);scene.add(amb,dl);
     const grp=new THREE.Group();grp.rotation.x=-Math.PI/2;scene.add(grp);
-    const col=n=>new THREE.Color(css(n));let CTOP,CSIDE,CHOV,CR,PCOL,CSEL,CDIM;
-    const readCols=()=>{CTOP=col('--m-top');CSIDE=col('--m-side');CHOV=col('--m-hover');CR=RAMP.map(col);PCOL=col('--plane');CSEL=col('--m-sel');CDIM=col('--m-dim')};readCols();
+    const col=n=>new THREE.Color(css(n));let CTOP,CSIDE,CHOV,CR,PCOL,CSEL,CDIM,CYOK;
+    const readCols=()=>{CTOP=col('--m-top');CSIDE=col('--m-side');CHOV=col('--m-hover');CR=RAMP.map(col);PCOL=col('--plane');CSEL=col('--m-sel');CDIM=col('--m-dim');CYOK=col('--m-yok')};readCols();
     const lineMat=new THREE.LineBasicMaterial({color:col('--m-line')});
     const meshes={},list=[];
     GEO.forEach(g=>{const s=G[g.p];const m=new THREE.Mesh(s.ex,[new THREE.MeshLambertMaterial({color:CTOP.clone()}),new THREE.MeshLambertMaterial({color:CSIDE.clone()})]);
@@ -258,7 +258,7 @@ export const MAPS=(function(){
       landers.forEach((m,i)=>{const p=order[i];if(i>=NL||RM){m.userData.f=null;m.material.opacity=0;return}
         const [x,y]=pr(ILM[p][1],ILM[p][0]);const sx=x-26-i*3,sy=y+30+(i%3)*6;
         m.userData.f={a:new THREE.Vector3(sx,sy,30),c:new THREE.Vector3((sx+x)/2+8,(sy+y)/2+6,24),b:new THREE.Vector3(x,y,0),p,t0:now+base+i*140,dur:1100}});
-      list.forEach(m=>{const u=m.userData,p=u.p,k=hk(d.vals[p]||0);const b=binOf(k);u.col.copy(b<0?CTOP:CR[b]);
+      list.forEach(m=>{const u=m.userData,p=u.p,k=hk(d.vals[p]||0);const b=binOf(k);u.col.copy(d.yok&&d.yok.has(p)?CYOK:b<0?CTOP:CR[b]);
         const to=1+H*k;let delay=intro?(u.x+75)*7:120+(u.x+75)*2.5;
         if(rank[p]!=null&&rank[p]<NL&&!RM)delay=base+rank[p]*140+950;
         u.a={f:u.h,t:to,t0:now+delay,dur:760}});

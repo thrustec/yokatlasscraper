@@ -78,6 +78,7 @@ class RawWriteClient:
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError('Timeout must be positive')
         self.url = base_url + '/api/db/write'
+        self.yokatlas_url = base_url + '/api/db/yokatlas'
         self.timeout = timeout
         self._session = session or requests.Session()
         self._owns_session = session is None
@@ -86,6 +87,28 @@ class RawWriteClient:
     def close(self):
         if self._owns_session:
             self._session.close()
+
+    def publish_yokatlas(self, action: str, data: dict) -> dict:
+        """Safe to replay once: the batch API keys every write by its snapshot/page."""
+        body = encode_json(data).encode('utf-8')
+        for _ in range(2):
+            try:
+                response = self._session.post(
+                    f'{self.yokatlas_url}/{action}', data=body, headers=self.headers,
+                    timeout=min(self.timeout, 8), allow_redirects=False,
+                )
+            except requests.RequestException:
+                continue
+            if response.status_code == 200:
+                try:
+                    payload = response.json()
+                    if isinstance(payload, dict):
+                        return payload
+                except ValueError:
+                    pass
+            elif response.status_code < 500:
+                raise RejectedWrite(response.status_code)
+        raise UncertainWrite('YÖK Atlas RAW aktarımı veritabanından doğrulanamadı.')
 
     def insert(self, table: str, data: dict) -> dict:
         if not isinstance(table, str) or not table.isidentifier() or not isinstance(data, dict):

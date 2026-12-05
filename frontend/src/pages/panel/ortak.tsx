@@ -86,7 +86,7 @@ export function PuanTuruSecici({ deger, degistir }: { deger: string; degistir: (
         </button>
         {PUAN_TURLERI.map((x) => (
           <button key={x} type="button" aria-pressed={deger === x} onClick={() => degistir(x)}>
-            {t(PT_ADI[x])}
+            {PT_ADI[x]}
           </button>
         ))}
       </div>

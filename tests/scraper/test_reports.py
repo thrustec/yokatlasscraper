@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
+from scraper.freshness import SKIPPED_UNCHANGED
 from scraper import report_bot as bot
 from scraper import report_parsers as parsers
 
@@ -277,6 +278,27 @@ class ReportDatabaseTests(unittest.TestCase):
         self.assertEqual(self.scalar('SELECT count(*) FROM staging.urap_rankings'), 198)
         self.assertEqual(self.scalar('SELECT count(*) FROM api.urap_rankings'), 198)
         self.assertEqual(self.scalar('SELECT count(*) FROM raw.ingestion_runs'), 2)
+
+    def test_scheduled_report_skips_the_pdf_only_while_the_publication_is_complete(self):
+        report_id = self.data['report_id']
+        settings = {'rapor': report_id, 'arsiv_dizini': 'archive'}
+        panel = monitor(settings)
+        panel.run_id = 41
+        panel._exec.return_value.fetchone.return_value = {'trigger': 'schedule'}
+        response = MagicMock(status_code=200, headers={'ETag': '"report-v1"'})
+        response.__enter__.return_value = response
+        response.iter_content.return_value = [b'%PDF-1.7\nunit-test-source']
+        with patch.object(bot, 'ROOT', self.root.resolve()), patch.object(bot.requests, 'get', return_value=response) as get, \
+                patch.object(bot.requests, 'head', return_value=response) as head:
+            self.assertEqual(bot.run('urap', settings, panel)[0]['status'], 'completed')
+            head.assert_not_called()
+            self.assertEqual(bot.run('urap', settings, panel)[0]['status'], SKIPPED_UNCHANGED)
+            get.assert_called_once()
+            head.assert_called_once()
+            self.admin.execute('DELETE FROM staging.urap_rankings WHERE sira=1')
+            self.assertEqual(bot.run('urap', settings, panel)[0]['status'], 'completed')
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(self.scalar('SELECT count(*) FROM staging.urap_rankings'), 198)
 
     def test_crashed_run_is_marked_interrupted_before_resuming_same_report(self):
         self.admin.execute('''INSERT INTO raw.ingestion_runs (source_system,status,details)

@@ -5,9 +5,10 @@ import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/G
 import { Ikon } from '../../components/Ikon';
 import { Kutucuk } from '../../components/Kutucuk';
 import type { ProgramOzet, UniTuru, YilVerisi } from '../../data/tipler';
-import { sayi, t } from '../../i18n';
+import { sayi, t, isim } from '../../i18n';
 import { kaynakYazisi } from '../../lib/kaynak';
 import { degisimOrani, doluSayilar } from '../../lib/sira';
+import { siraOzeti } from '../../lib/icgoruler';
 import { PANOLAR } from './panolar';
 import { ortanca, PanoBasligi, usePanoVerisi, yuzde } from './ortak';
 
@@ -37,6 +38,89 @@ function topla(ps: ProgramOzet[], yillar: Map<number, YilVerisi[]>): Toplam {
   }
   const tb = doluSayilar(ps.map((x) => x.tabanSira));
   return { universite: new Set(ps.map((x) => x.universiteId)).size, program: ps.length, kontenjan, yerlesen, bosProgram, orta: tb.length ? ortanca(tb) : null };
+}
+
+
+interface Oc {
+  s: string;
+  p: Record<string, string | number>;
+  id?: number;
+  dayanak: string;
+}
+
+/** "Bu yılın öne çıkanları": programların dört yıllık sayılarından kuralla üretilen birkaç cümle. */
+function OneCikanlar({ programlar, yillar }: { programlar: ProgramOzet[]; yillar: Map<number, YilVerisi[]> }) {
+  const liste = useMemo(() => {
+    const sonuc: Oc[] = [];
+    const ad = (p: ProgramOzet) => `${isim(p.ad)} (${p.universiteKisa})`;
+    const hesap = programlar
+      .filter((p) => p.kontenjan >= 20)
+      .map((p) => ({ p, o: siraOzeti(yillar.get(p.id) ?? []) }))
+      .filter((x) => x.o.sinif !== 'yetersiz');
+    const zor = hesap.filter((x) => x.o.sinif === 'zorlasiyor').sort((a, b) => a.o.oran - b.o.oran)[0];
+    if (zor) {
+      sonuc.push({
+        s: 'En çok zorlaşan program: {a}. Taban sırası {x} yılından {y} yılına {b}’den {c}’ye küçüldü; ilgi artıyor olabilir.',
+        p: { a: ad(zor.p), x: zor.o.yillar[0], y: zor.o.yillar[zor.o.yillar.length - 1], b: sayi(zor.o.ilk), c: sayi(zor.o.son) },
+        id: zor.p.id,
+        dayanak: 'taban sıra',
+      });
+    }
+    const kolay = hesap.filter((x) => x.o.sinif === 'kolaylasiyor').sort((a, b) => b.o.oran - a.o.oran)[0];
+    if (kolay) {
+      sonuc.push({
+        s: 'En çok kolaylaşan program: {a}. Taban sırası {b}’den {c}’ye büyüdü; ilgi azalıyor olabilir.',
+        p: { a: ad(kolay.p), b: sayi(kolay.o.ilk), c: sayi(kolay.o.son) },
+        id: kolay.p.id,
+        dayanak: 'taban sıra',
+      });
+    }
+    let enIyi: { p: ProgramOzet; k0: number; k1: number; art: number } | null = null;
+    let herYilBos = 0;
+    for (const p of programlar) {
+      const k = (yillar.get(p.id) ?? []).filter((y) => y.kontenjan);
+      if (k.length < 3) continue;
+      const orani = k.map((y) => Math.min(y.yerlesen, y.kontenjan as number) / (y.kontenjan as number));
+      if (orani.every((o) => o < 0.95)) herYilBos++;
+      const k0 = k[0].kontenjan as number;
+      const k1 = k[k.length - 1].kontenjan as number;
+      const art = (k1 - k0) / k0;
+      if (k0 >= 10 && art >= 0.2 && orani.every((o) => o >= 0.98) && (!enIyi || art > enIyi.art)) enIyi = { p, k0, k1, art };
+    }
+    if (enIyi) {
+      sonuc.push({
+        s: 'Kontenjanı artıp yine de dolan program: {a}. Kontenjan {b}’den {c}’ye çıktı ve her yıl doldu; talep güçlü olabilir.',
+        p: { a: ad(enIyi.p), b: sayi(enIyi.k0), c: sayi(enIyi.k1) },
+        id: enIyi.p.id,
+        dayanak: 'kontenjan ve yerleşen',
+      });
+    }
+    if (herYilBos > 0) {
+      sonuc.push({ s: '{n} programda kontenjan her yıl boş kaldı; bu programlara ilgi düşük olabilir.', p: { n: sayi(herYilBos) }, dayanak: 'kontenjan ve yerleşen' });
+    }
+    return sonuc;
+  }, [programlar, yillar]);
+  if (!liste.length) return null;
+  return (
+    <section className="kart" aria-labelledby="gb-oc">
+      <h2 id="gb-oc">{t('Bu yılın öne çıkanları')}</h2>
+      <p className="kart-alt">{t('Dört yıllık sayılardan kurallarla üretilen cümleler. Kesin neden söylemez.')}</p>
+      <ul className="oc-liste">
+        {liste.map((c, i) => (
+          <li key={i}>
+            {t(c.s, c.p)}
+            {c.id && (
+              <>
+                {' '}
+                <Link to={`/program/${c.id}`}>{t('Programa git')} →</Link>
+              </>
+            )}
+            <small>{t('Dayanak: {d}', { d: t(c.dayanak) })}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** /panel — Türkiye geneli özet (şartname §12.1), şehirlere ve üniversite türüne göre dağılım, pano kartları. */
@@ -114,6 +198,8 @@ export function GenelBakis() {
         <Kutucuk ikon="para" deger={ozet ? sayi(ozet.turler[1].program) : '…'} etiket={t('vakıf programı')} />
       </section>
 
+      {veri && <OneCikanlar programlar={veri.programlar} yillar={veri.yillar} />}
+
       {ozet && (
         <div className="iki-sutun genis-sol">
           <section className="kart" aria-labelledby="gb-il">
@@ -139,10 +225,12 @@ export function GenelBakis() {
           <section className="kart" aria-labelledby="gb-tur">
             <h2 id="gb-tur">{t('Devlet ve vakıf')}</h2>
             <p className="kart-alt">{t('Üniversite türüne göre bu yılın sayıları.')}</p>
-            <table className="tablo kucuk-tablo">
+            <table className="tablo kucuk-tablo gb-tablo">
               <thead>
                 <tr>
-                  <td />
+                  <th scope="col" className="gizli">
+                    {t('Gösterge')}
+                  </th>
                   <th scope="col" className="sag">
                     {t('Devlet')}
                   </th>

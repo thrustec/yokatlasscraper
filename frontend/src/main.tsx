@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, MemoryRouter } from 'react-router';
 import { App, SON_YOL } from './App';
 import { OturumSaglayici } from './auth/OturumContext';
+import { onYukle } from './api/katalog';
 import './styles/unirota.css';
 import './styles/sayfalar.css';
 
@@ -19,7 +20,7 @@ if (hafizada) {
 }
 
 // Veri isteklerini sayfa kodu inerken başlat.
-void import('./api/katalog').then((k) => k.onYukle(hafizada ? ilkYol : window.location.pathname));
+onYukle(hafizada ? ilkYol : window.location.pathname);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

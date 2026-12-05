@@ -19,6 +19,7 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from scraper import freshness
 from scripts.database.load_archive import read_env
 
 
@@ -61,22 +62,48 @@ def _tuik_key() -> str:
     return key
 
 
-def _download(url: str, *, token: str | None = None, form: dict | None = None,
-          limit: int = MAX_METADATA_BYTES) -> bytes:
-    body = urllib.parse.urlencode(form).encode() if form is not None else None
+def _request_headers(url: str, token: str | None) -> dict[str, str]:
     headers = {"Accept-Encoding": "identity", "User-Agent": "YOKAtlas-TUIK-Bot/1.0"}
     if urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("format") == ["SDMX-CSV"]:
         headers["Accept"] = "text/csv"
-    if body is not None:
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _probe_revision(url: str, token: str) -> dict | None:
+    request = urllib.request.Request(url, method='HEAD',
+                                     headers={**_request_headers(url, token), 'Cache-Control': 'no-cache'})
+    try:
+        with urllib.request.build_opener(_NoRedirect()).open(request, timeout=8) as response:
+            if response.status == 200:
+                return freshness.http_revision(response.headers)
+    except urllib.error.HTTPError as error:
+        error.close()
+    except OSError:
+        pass
+    return None
+
+
+def _download(url: str, *, token: str | None = None, form: dict | None = None,
+              limit: int = MAX_METADATA_BYTES, revision: dict | None = None) -> bytes:
+    body = urllib.parse.urlencode(form).encode() if form is not None else None
+    headers = _request_headers(url, token)
+    if body is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
     request = urllib.request.Request(url, data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             if response.status != 200:
                 raise TuikError(f"TÜİK isteği HTTP {response.status} döndürdü.")
             raw = response.read(limit + 1)
+            if revision is not None and response.geturl() == url:
+                revision.update(freshness.http_revision(response.headers) or {})
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise TuikError("TÜİK erişimi reddetti; API anahtarını ve yetkiyi kontrol edin.") from None
@@ -91,13 +118,13 @@ def _download(url: str, *, token: str | None = None, form: dict | None = None,
 
 
 def _read(url: str, *, token: str | None = None, form: dict | None = None,
-          limit: int = MAX_METADATA_BYTES, monitor=None) -> bytes:
+          limit: int = MAX_METADATA_BYTES, monitor=None, revision: dict | None = None) -> bytes:
     if monitor and monitor.should_stop():
         raise KeyboardInterrupt
     failed_id = next((r["failed_id"] for r in monitor.retry_requests
                       if r["request_key"] == url), None) if monitor else None
     try:
-        raw = _download(url, token=token, form=form, limit=limit)
+        raw = _download(url, token=token, form=form, limit=limit, revision=revision)
     except TuikError as exc:
         if monitor:
             # Authentication form and bearer token never enter retry parameters or logs.
@@ -225,6 +252,7 @@ def list_runs(limit: int = 20) -> list[dict]:
                       nullif(details->>'records','')::integer AS records,
                       nullif(details->>'staged_records','')::integer AS staged_records,
                       details->>'normalization' AS normalization,
+                      details->>'freshness_status' AS freshness_status,
                       details->>'message' AS message
                FROM raw.ingestion_runs
                WHERE source_system='tuik_sdmx'
@@ -245,6 +273,7 @@ def get_run(run_id: int) -> dict | None:
                       nullif(details->>'records','')::integer AS records,
                       nullif(details->>'staged_records','')::integer AS staged_records,
                       details->>'normalization' AS normalization,
+                      details->>'freshness_status' AS freshness_status,
                       details->>'message' AS message
                FROM raw.ingestion_runs
                WHERE source_system='tuik_sdmx' AND ingestion_run_id=%s""",
@@ -297,6 +326,34 @@ def _sex_label(code: str) -> str:
     return {"_T": "Toplam", "1": "Erkek", "2": "Kadın"}.get(code, code)
 
 
+def _previous_tuik_run(conn, run_id, dataflow, year, endpoint, is_population):
+    scope = {"dataflow_id": dataflow["id"], "dataflow_version": dataflow["version"], "year": year}
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""WITH previous AS (
+                SELECT ingestion_run_id, status, details FROM raw.ingestion_runs
+                WHERE source_system='tuik_sdmx' AND ingestion_run_id<>%s AND details @> %s
+                  AND details->>'freshness_status' IS DISTINCT FROM %s
+                ORDER BY ingestion_run_id DESC LIMIT 1
+            )
+            SELECT p.ingestion_run_id, p.details FROM previous p
+            JOIN raw.api_responses r ON r.endpoint=%s AND r.source_hash_sha256=p.details->>'response_sha256'
+                                    AND r.api_response_id::text=p.details->>'response_id'
+            WHERE p.status='completed' AND p.details ? 'source_revision'
+              AND NOT EXISTS (SELECT 1 FROM raw.api_responses newer
+                              WHERE newer.endpoint=r.endpoint AND newer.captured_at>r.captured_at)
+              AND (SELECT count(*) FROM raw.source_records WHERE api_response_id=r.api_response_id)
+                  = (p.details->>'records')::int
+              AND (NOT %s OR (p.details->>'normalization'='typed'
+                    AND (SELECT count(*) FROM staging.tuik_population_by_province s
+                         JOIN raw.source_records sr USING (source_record_id)
+                         WHERE sr.api_response_id=r.api_response_id) = (p.details->>'staged_records')::int))
+            """, (run_id, Jsonb(scope), freshness.SKIPPED_UNCHANGED, endpoint, is_population))
+            return cur.fetchone()
+    except psycopg.Error:
+        return None
+
+
 def run_ingestion(run_id: int, dataflow: dict, year: int, monitor=None) -> None:
     conn = None
     try:
@@ -313,7 +370,25 @@ def run_ingestion(run_id: int, dataflow: dict, year: int, monitor=None) -> None:
         token = _token(monitor)
         endpoint = (f"{SDMX_URL}/data/TR,{dataflow['id']},{dataflow['version']}?"
                     + urllib.parse.urlencode({"startPeriod": year, "endPeriod": year, "format": "SDMX-CSV"}))
-        body = _read(endpoint, token=token, limit=MAX_DATA_BYTES, monitor=monitor)
+        is_population = dataflow["id"] == POPULATION_FLOW and dataflow["version"] == POPULATION_VERSION
+        if freshness.scheduled(monitor):
+            previous = _previous_tuik_run(conn, run_id, dataflow, year, endpoint, is_population)
+            if freshness.should_skip(monitor, f"{dataflow['id']}/{dataflow['version']}/{year}",
+                                     previous[1]['source_revision'] if previous else None,
+                                     lambda: _probe_revision(endpoint, token)):
+                previous_id, details = previous
+                result = {"freshness_status": freshness.SKIPPED_UNCHANGED, "previous_ingestion_run_id": previous_id,
+                          "message": freshness.UNCHANGED_MESSAGE, "records": details['records'],
+                          "staged_records": details['staged_records'], "normalization": details['normalization']}
+                with conn.cursor() as cur:
+                    cur.execute("UPDATE raw.ingestion_runs SET status='completed', completed_at=now(), "
+                                "details=details || %s WHERE ingestion_run_id=%s", (Jsonb(result), run_id))
+                monitor.summary(ingestion_run_id=run_id, **result)
+                monitor.progress(1, 1, 'TÜİK: veri değişmedi')
+                return
+
+        revision = {}
+        body = _read(endpoint, token=token, limit=MAX_DATA_BYTES, monitor=monitor, revision=revision)
         try:
             text = body.decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(text))
@@ -335,7 +410,6 @@ def run_ingestion(run_id: int, dataflow: dict, year: int, monitor=None) -> None:
 
         city_map = {}
         warnings = []
-        is_population = dataflow["id"] == POPULATION_FLOW and dataflow["version"] == POPULATION_VERSION
         if is_population:
             try:
                 city_map = _city_codes(token, conn, monitor)
@@ -452,6 +526,8 @@ def run_ingestion(run_id: int, dataflow: dict, year: int, monitor=None) -> None:
                     "unmatched_geo_codes": sorted(unmatched_codes),
                 }
                 status = "completed_with_issues" if warnings or normalization == "partial" else "completed"
+                if revision and status == "completed":
+                    details['source_revision'] = revision
                 cur.execute("UPDATE raw.ingestion_runs SET status=%s, completed_at=now(), details=%s WHERE ingestion_run_id=%s",
                             (status, Jsonb(details), run_id))
         if monitor:

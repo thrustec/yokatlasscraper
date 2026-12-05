@@ -1,7 +1,7 @@
 <div class="app" lang="{{@dil}}">
 <header class="nav" id="nav">
   <a class="brand" href="#sahne" aria-label="{{ÜniRota, başa dön}}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="var(--blue)"/><path d="M11 25L37 13L30 36L24 29Z" fill="#fff"/><path d="M24 29L37 13L21 27Z" fill="#D9D3F7"/></svg>ÜniRota</a>
-  <nav class="links" aria-label="{{Sayfa bölümleri}}"><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a class="ek" href="#degisim">{{Neler değişti}}</a><a href="#panolar">{{Panolar}}</a><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
+  <nav class="links" aria-label="{{Sayfa bölümleri}}"><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a class="ek" href="#degisim">{{Neler değişti}}</a><div class="acilir"><a href="#panolar" aria-haspopup="true">{{Analizler}} <span aria-hidden="true">▾</span></a><div class="acilir-liste" id="analizMenu"></div></div><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
   <div class="tools">
     <a class="mcta" href="/sira" data-link>{{Sıramla bak}}</a>
     <a class="gir" href="/giris" data-link data-giris aria-label="{{Giriş yap}}" title="{{Giriş yap}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span>{{Giriş}}</span></a>
@@ -9,7 +9,7 @@
     <button type="button" id="themeBtn" aria-label="{{Gece görünümüne geç}}" title="{{Gün batımı / gece}}"></button>
     <button type="button" class="menu-dugme" aria-expanded="false" aria-controls="mobilMenu" aria-label="{{Menü}}" title="{{Menü}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
-  <nav id="mobilMenu" class="mobil-menu" aria-label="{{Menü}}" hidden><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a href="#degisim">{{Neler değişti}}</a><a href="#panolar">{{Panolar}}</a><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
+  <nav id="mobilMenu" class="mobil-menu" aria-label="{{Menü}}" hidden><a href="#harita">{{Harita}}</a><a href="/ara" data-link>{{Ara}}</a><a href="/universiteler" data-link>{{Üniversiteler}}</a><a href="/bolumler" data-link>{{Bölümler}}</a><a href="/karsilastir" data-link>{{Karşılaştır}}</a><a href="#degisim">{{Neler değişti}}</a><a href="#panolar">{{Analizler}}</a><a class="cta" href="/sira" data-link>{{Sıramla bak}}</a></nav>
 </header>
 
 <main id="main">
@@ -25,6 +25,8 @@
         <div class="stx" data-s="2"><h2>{{Hadi, haritaya inelim.}}</h2><p id="sNums"></p><a class="btn pri" href="#harita">{{Haritaya in}} <span aria-hidden="true">↓</span></a></div>
       </div>
       <div class="hint" id="hint">{{Aşağı kaydır}}<i></i></div>
+      <button type="button" class="sahne-dugme" id="sahneAtla">{{Tanıtımı atla}} <span aria-hidden="true">↓</span></button>
+      <button type="button" class="sahne-dugme" id="sahneOynat" hidden><span aria-hidden="true">▶</span> {{Tanıtımı oynat}}</button>
     </div>
   </section>
 
@@ -106,7 +108,7 @@
 </section>
 
 <section class="sec" id="panolar" aria-labelledby="pT" style="padding-top:0">
-  <div class="head" data-rise><h2 id="pT">{{Daha fazlası burada}}</h2><p>{{Bir kartpostal seç. Önce kısa özet, sonra ayrıntılı pano.}}</p></div>
+  <div class="head" data-rise><h2 id="pT">{{Daha fazlası burada}}</h2><p>{{Bir kartpostal seç, ilgili sayfa açılsın. Kilitli olanlar giriş ister.}}</p></div>
   <div class="pcs" id="pcs"></div>
 </section>
 </main>
@@ -140,7 +142,7 @@
 <footer class="foot">
   <svg class="fplane" viewBox="0 0 380 160" aria-hidden="true"><path d="M10 140C80 150 120 60 200 80S300 40 330 30" fill="none" stroke="var(--on-navy-soft)" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/><g transform="translate(340 26) rotate(-18)"><path d="M-26 -12L24 0L-26 12L-16 0Z" fill="#fff"/><path d="M-16 0L24 0L-20 8Z" fill="#D9D3F7"/></g></svg>
   <p class="fl">{{Resmî veriler ve tercih kılavuzu için}} <a href="https://yokatlas.yok.gov.tr" target="_blank" rel="noopener">yokatlas.yok.gov.tr</a></p>
-  <div class="fgrid"><p><b>ÜniRota</b><br>{{YÖKAtlas Intelligence, COM0402 öğrenci projesi}}</p><p>{{Bu site resmî YÖK sitesi değildir.}}<br>{{Sayfadaki sayılar örnektir.}}</p><p>Hasan Mert Yıldırım, Ahmet Celal Koç,<br>Merve Gündoğdu, Emre Cantürk</p><p><a href="#sahne">{{Başa dön ↑}}</a></p></div>
+  <div class="fgrid"><p><b>ÜniRota</b><br>{{Software Development with Standards dersi projesi}}</p><p>{{Bu site resmî YÖK sitesi değildir.}}<br>{{Sayfadaki sayılar örnektir.}}</p><p>Emre Cantürk<br>Merve Gündoğdu</p><p><a href="#sahne">{{Başa dön ↑}}</a></p></div>
   <p class="fsrc">{{Harita sınırları: ©}} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">{{OpenStreetMap katkıda bulunanlar}}</a> {{(ODbL 1.0), geoBoundaries üzerinden. İl ve ilçe adları: turkiye-api, Ubeyde Emir Özdemir (MIT).}}</p>
 </footer>
 

@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { universiteDetayiGetir } from '../../api/katalog';
 import { ORNEK_MOD } from '../../api/ayarlar';
+import { IndirmeDugmeleri, type IndirilecekVeri } from '../../components/IndirmeDugmeleri';
 import { SayfaHatasi } from '../../components/Durum';
 import { eksenStili, Grafik, temelAyarlar, useRenkler, type Renkler } from '../../components/Grafik';
 import { SecimKutusu } from '../../components/SecimKutusu';
 import { Secilenler } from '../../components/Secilenler';
 import type { Burs, ProgramOzet, UniTuru, YilVerisi } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { puanYaz, sayi, t } from '../../i18n';
+import { puanYaz, sayi, t, isim } from '../../i18n';
 import { bolumSlug } from '../../lib/bolumler';
 import { kaynakYazisi } from '../../lib/kaynak';
 import { sade } from '../../lib/metin';
@@ -310,7 +311,7 @@ function OkulSecimi({
         </label>
         <SecimKutusu
           id="uk-b"
-          secenekler={tumBolumler.map((b) => ({ deger: b.ad, ad: t(b.ad), ek: t('{n} okulda', { n: b.okul }) }))}
+          secenekler={tumBolumler.map((b) => ({ deger: b.ad, ad: isim(b.ad), ek: t('{n} okulda', { n: b.okul }) }))}
           deger={bolum}
           onSec={(v) => v && bolumSec(v)}
           yerTutucu={t('Bölüm adını yaz ya da listeden seç')}
@@ -466,7 +467,12 @@ function sonYil(p: ProgramOzet, yillar: Map<number, YilVerisi[]>) {
 
 /** Renkli karşılaştırma tablosu: her okulun sütunu kendi renginde; sayı satırlarında çubuk, sıra satırlarında en iyisi işaretli. */
 function Tablo({ unis, satirlar, baslikAlt }: { unis: Uni[]; satirlar: Satir[]; baslikAlt: (u: Uni) => string }) {
+  const indirilecek = (): IndirilecekVeri => ({
+    basliklar: ['', ...unis.map((u) => u.kisa)],
+    satirlar: satirlar.map((s) => [s.ad, ...s.hucreler.map((h) => (typeof h.deger === 'number' && Number.isFinite(h.deger) ? h.deger : h.yazi))]),
+  });
   return (
+    <>
     <div className="tablo-kap">
       <table className="tablo kucuk-tablo karsi-tablo uk-tablo">
         <thead>
@@ -514,6 +520,8 @@ function Tablo({ unis, satirlar, baslikAlt }: { unis: Uni[]; satirlar: Satir[]; 
         </tbody>
       </table>
     </div>
+    <IndirmeDugmeleri ad="unirota-universite-karsilastirma" hazirla={indirilecek} />
+    </>
   );
 }
 
@@ -683,7 +691,7 @@ function BolumKarsilastirma({
     <>
       <section className="kart" aria-labelledby="uk-bolum">
         <div className="kart-bas">
-          <h2 id="uk-bolum">{t('{b} bu okullarda', { b: t(bolum) })}</h2>
+          <h2 id="uk-bolum">{t('{b} bu okullarda', { b: isim(bolum) })}</h2>
           <Link className="bl-bag" to={`/bolum/${bolumSlug(bolum)}`}>
             {t('Bölüm sayfası')} <span aria-hidden="true">→</span>
           </Link>
@@ -730,7 +738,7 @@ function BolumKarsilastirma({
             {
               ad: t('Program'),
               hucreler: satir.map((x) => ({
-                yazi: x.p ? `${t(x.p.ad)}${x.ps.length > 1 ? ` ${t('(+{n} program daha)', { n: x.ps.length - 1 })}` : ''}` : x.tur === 'yok' ? t('Yok') : x.neden,
+                yazi: x.p ? `${isim(x.p.ad)}${x.ps.length > 1 ? ` ${t('(+{n} program daha)', { n: x.ps.length - 1 })}` : ''}` : x.tur === 'yok' ? t('Yok') : x.neden,
                 bag: x.p ? `/program/${x.p.id}` : undefined,
               })),
             },
@@ -937,7 +945,7 @@ function TrendKarti({
           <li key={u.id} style={{ ['--c' as string]: RENK_CSS[i] }}>
             <span className="uk-nokta" aria-hidden="true" />
             <Link to={`/program/${p.id}`}>
-              <b>{u.kisa}</b> <span>{t(p.ad)}</span>
+              <b>{u.kisa}</b> <span>{isim(p.ad)}</span>
             </Link>
             {(() => {
               // Sırası (puanı) olmayan yıllar: program açıktı ama kontenjan dolmadı, çizgide nokta yok.

@@ -148,7 +148,7 @@ Bu sürüm doğrulanan üç raporu destekler. Aynı URL'deki içerik değişikli
 
 ## 19 Ekim 2026 sunucu kurulumu
 
-Botlar `/home/celal/yokatlas` dizinine kuruldu; migration 007 üretim veritabanına transaction içinde uygulandı. Panelde **SEGE** (`bot_id=4`) ve **URAP** (`bot_id=5`) açık, sadece elle çalışacak ve 30 dakika zaman aşımı kullanacak şekilde kayıtlıdır. İlk üretim çalışmaları panelden başlatıldı:
+Botlar sunucudaki proje dizinine kuruldu; migration 007 üretim veritabanına transaction içinde uygulandı. Panelde **SEGE** (`bot_id=4`) ve **URAP** (`bot_id=5`) açık, sadece elle çalışacak ve 30 dakika zaman aşımı kullanacak şekilde kayıtlıdır. İlk üretim çalışmaları panelden başlatıldı:
 
 | Bot | Çalışma | Sonuç | Yayımlanan kayıt |
 |---|---|---|---|

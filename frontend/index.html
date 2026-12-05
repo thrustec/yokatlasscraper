@@ -10,6 +10,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <script>
+  // Dil değişince kaydırma konumu geri yüklenecekse sayfa, konuma varana kadar gizli kalır (başa atlayıp geri inme görünmesin).
+  // Gösterme işi src/i18n/index.ts'te; bu 6 sn'lik emniyet, o kod çalışmazsa sayfanın açık kalmasını sağlar.
+  try {
+    if (sessionStorage.getItem('unirota-dil-kaydirma')) {
+      document.documentElement.style.visibility = 'hidden';
+      setTimeout(function () { document.documentElement.style.visibility = ''; }, 6000);
+    }
+  } catch (e) {}
+</script>
+<script>
   // Tema sayfa çizilmeden önce uygulansın diye burada (yanıp sönmeyi önler).
   try { var t = null; try { t = localStorage.getItem('unirota-tema'); } catch (e) {} if (!t) { try { t = sessionStorage.getItem('unirota-tema'); } catch (e) {} }
         if (t) document.documentElement.dataset.theme = t;

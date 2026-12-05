@@ -4,7 +4,7 @@
  * bağlamı açılmaz (tarayıcıların bağlam sınırı var). Tema değişince renkler yenilenir.
  */
 import { useEffect, useRef } from 'react';
-import { MAPS, type Harita, type HaritaVerisi } from '../lib/harita3b.js';
+import { MAPS, type Harita, type HaritaOdagi, type HaritaVerisi } from '../lib/harita3b.js';
 
 interface Geri {
   tip?: (p: number) => string;
@@ -44,8 +44,11 @@ export function Harita3B({
   tip,
   onSec,
   onUni,
+  odak,
 }: {
   veri: HaritaVerisi;
+  /** Verilirse harita doğrudan bu şehre yaklaşır (program sayfasındaki küçük harita). */
+  odak?: HaritaOdagi;
   etiket: string;
   tip: (p: number) => string;
   onSec?: (p: number) => void;
@@ -69,8 +72,13 @@ export function Harita3B({
   useEffect(() => {
     const o = haritaAl(kap.current!, etiket);
     o.harita.setData(veri);
+    if (odak) o.harita.focus(odak);
+    else if (o.harita.focused) o.harita.unfocus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [veri]);
+  }, [veri, odak]);
+
+  // Sayfadan çıkınca ortak harita Türkiye görünümüne dönsün; başka sayfa şehirde açılmasın.
+  useEffect(() => () => ortak?.harita.unfocus(), []);
 
   return <div ref={kap} className="harita3b" />;
 }

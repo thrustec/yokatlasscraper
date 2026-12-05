@@ -72,5 +72,75 @@ export function dilDegistir(d: Dil) {
   }
   if (!kaydedildi) return;
   dispatchEvent(new Event('unirota:dil-oncesi'));
+  try {
+    sessionStorage.setItem(KAYDIRMA, JSON.stringify({ y: Math.round(scrollY), yol: location.pathname + location.search }));
+  } catch {
+    /* depolama kapalı: sayfa en üste döner */
+  }
   location.reload();
 }
+
+/** Bölüm ve program adları çevrilmez, hep Türkçe kalır (grup, pano ve sütun adları çevrilir). */
+export const isim = (s: string): string => s;
+
+/*
+ * Dil değişince sayfa yeniden yüklenir; kullanıcı kaldığı yerde kalsın diye kaydırma konumu saklanır.
+ * İçerik veriyle sonradan dolduğu için sayfa yeterince uzayana kadar (en çok 6 sn) konuma gidilmeye çalışılır.
+ * Kullanıcı kendisi kaydırmaya başlarsa denemeler durur.
+ */
+const KAYDIRMA = 'unirota-dil-kaydirma';
+(function kaydirmayiGeriYukle() {
+  // index.html'deki küçük betik, kayıtlı konum varsa sayfayı hemen gizler; burada konuma gidilince gösterilir.
+  const kok = document.documentElement;
+  const goster = () => {
+    kok.style.visibility = '';
+  };
+  let kayit: { y: number; yol: string } | null = null;
+  try {
+    const h = sessionStorage.getItem(KAYDIRMA);
+    sessionStorage.removeItem(KAYDIRMA);
+    kayit = h ? JSON.parse(h) : null;
+  } catch {
+    goster();
+    return;
+  }
+  if (!kayit || kayit.yol !== location.pathname + location.search || kayit.y < 50) {
+    goster();
+    return;
+  }
+  const hedef = kayit.y;
+  let bitti = false;
+  // Sayfa kaydırma konumuna varana kadar gizli kalır; böylece önce en üstün görünüp sonra aşağı atlama yaşanmaz.
+  kok.style.visibility = 'hidden';
+  const dur = () => {
+    bitti = true;
+    goster();
+  };
+  try {
+    history.scrollRestoration = 'manual';
+  } catch {
+    /* eski tarayıcı */
+  }
+  for (const o of ['wheel', 'touchstart', 'keydown', 'mousedown']) addEventListener(o, dur, { passive: true, once: true });
+  const baslangic = Date.now();
+  let ilk: number | undefined;
+  const dene = () => {
+    if (bitti) return;
+    const yukseklik = document.documentElement.scrollHeight - innerHeight;
+    if (yukseklik >= hedef) {
+      scrollTo({ top: hedef, behavior: 'instant' });
+      ilk ??= Date.now();
+      // Sayfanın kendi açılış kodu konumu başa alabilir: konum biraz tutulduktan sonra göster.
+      if (Date.now() - ilk > 600) {
+        goster();
+        return;
+      }
+    } else if (Date.now() - baslangic > 5000) {
+      scrollTo({ top: Math.max(0, yukseklik), behavior: 'instant' });
+      goster();
+      return;
+    }
+    setTimeout(dene, 60);
+  };
+  setTimeout(dene, 60);
+})();

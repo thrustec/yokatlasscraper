@@ -11,7 +11,8 @@ export function GirisSayfasi() {
   const { kullanici, giris } = useOturum();
   const yonlendir = useNavigate();
   const konum = useLocation();
-  const geri = (konum.state as { geri?: string } | null)?.geri ?? '/panel';
+  const gelinen = (konum.state as { geri?: string } | null)?.geri;
+  const geri = gelinen ?? '/panel';
 
   const [ad, setAd] = useState('');
   const [parola, setParola] = useState('');
@@ -114,8 +115,19 @@ export function GirisSayfasi() {
 
           <p className="giris-not">{t('Hesabın yok mu? Hesapları ÜniRota ekibi açıyor.')}</p>
 
-          <Link className="giris-geri" to="/">
-            {t('← Ana sayfaya dön')}
+          {/* Giriş ekranına bir sayfadan geldiysen oraya, yoksa ana sayfaya dön. */}
+          <Link
+            className="giris-geri"
+            to={gelinen ?? '/'}
+            onClick={(e) => {
+              if (!gelinen) return;
+              // Geçmişte bir önceki sayfa varsa oraya dön (geçmişe yeni kayıt eklemeden); yoksa ana sayfaya.
+              e.preventDefault();
+              if ((window.history.state?.idx ?? 0) > 0) yonlendir(-1);
+              else yonlendir('/', { replace: true });
+            }}
+          >
+            {gelinen ? t('← Geri dön') : t('← Ana sayfaya dön')}
           </Link>
         </form>
       </div>

@@ -39,7 +39,8 @@ BEGIN
     -- Serialize same-snapshot starts (including the first INSERT) and page state changes.
     PERFORM pg_advisory_xact_lock(hashtext('raw.publish_yokatlas_v2'), hashtext(snapshot));
     SELECT * INTO run FROM raw.ingestion_runs
-    WHERE source_system = 'yokatlas' AND scraper_version = 'hasan-api-v2'
+    WHERE source_system = 'yokatlas' AND scraper_version LIKE '%-api-v2'
+        AND details ? 'manifest' AND details ? 'pages'
         AND details->>'snapshot_id' = snapshot
     FOR UPDATE;
 
@@ -50,7 +51,7 @@ BEGIN
         END IF;
         IF run.ingestion_run_id IS NULL THEN
             INSERT INTO raw.ingestion_runs (source_system, scraper_version, details)
-            VALUES ('yokatlas', 'hasan-api-v2', jsonb_build_object(
+            VALUES ('yokatlas', 'yokatlas-api-v2', jsonb_build_object(
                 'snapshot_id', snapshot, 'requested_year', data->'requested_year',
                 'admin_run_id', data->'admin_run_id', 'manifest', manifest,
                 'pages', '{}'::jsonb, 'observed_response_ids', '[]'::jsonb,
@@ -133,7 +134,8 @@ BEGIN
                 AND existing.source_hash_sha256 = digest
             FOR UPDATE;
             response_id := response.api_response_id;
-            SELECT scraper_version = 'hasan-api-v2' INTO canonical_hash
+            SELECT source_system = 'yokatlas' AND scraper_version LIKE '%-api-v2'
+                AND details ? 'manifest' AND details ? 'pages' INTO canonical_hash
             FROM raw.ingestion_runs WHERE ingestion_run_id = response.ingestion_run_id;
             IF response_id IS NULL OR response.payload IS DISTINCT FROM payload
                 OR response.method IS DISTINCT FROM verb OR response.http_status IS DISTINCT FROM 200

@@ -34,3 +34,21 @@ def test_working_dir_stays_in_repo():
         except ValueError:
             pass
     assert BotIn(working_dir="scraper").working_dir == "scraper"
+
+
+def test_site_user_demo_mode(monkeypatch):
+    from fastapi import HTTPException
+    from adminpanel import site_users
+    from adminpanel.web import SiteUserIn
+
+    monkeypatch.setattr(site_users, "_demo", {i: dict(u) for i, u in site_users._demo.items()})
+    assert SiteUserIn(username="  Ayse.Y ", password="12345678").username == "ayse.y"
+    assert not site_users.live()  # ATLAS_API_URL tanımlı değil
+    try:
+        site_users.create_user("test.kisi", "12345678")
+        assert False
+    except HTTPException as e:
+        assert e.status_code == 503
+    u = site_users.list_users()[0]
+    assert site_users.set_active(u["id"], False)["is_active"] is False
+    assert site_users._clean({"id": 1, "username": "a", "is_active": True, "password_hash": "x"}).get("password_hash") is None

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { programlariGetir, universiteleriGetir } from '../../api/katalog';
 import { SayfaHatasi } from '../../components/Durum';
+import { UniGorsel } from '../../components/UniGorsel';
 import { Ikon } from '../../components/Ikon';
 import { SiteBasligi } from '../../components/SiteBasligi';
-import { UniversiteGorseli } from '../../components/UniversiteGorseli';
 import type { UniversiteOzet } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
 import { sayi, t } from '../../i18n';
+import { kampusSvg } from '../../lib/kampus';
 import { sade } from '../../lib/metin';
 import { kaynakYazisi } from '../../lib/kaynak';
 
@@ -167,11 +168,14 @@ export function UniversitelerSayfasi() {
 }
 
 function UniversiteKarti({ u }: { u: UniKart }) {
+  const resim = useMemo(() => ({ __html: kampusSvg({ id: u.id, short: u.kisa }, true) }), [u.id, u.kisa]);
   return (
     <li>
       <Link className={`uni-kart${u.tur === 'Vakıf' ? ' v' : ''}`} to={`/universite/${u.id}`}>
-        <span className="uni-kart-resim" aria-hidden="true">
-          <UniversiteGorseli u={u} tur="logo" />
+        <span className="uni-kart-resim">
+          <span aria-hidden="true" dangerouslySetInnerHTML={resim} />
+          <UniGorsel id={u.id} tur="foto" ad={u.ad} liste />
+          <UniGorsel id={u.id} tur="logo" ad={u.ad} liste />
         </span>
         <span className="uni-kart-metin">
           <span className="uni-kart-rozet">{t(u.tur)}</span>

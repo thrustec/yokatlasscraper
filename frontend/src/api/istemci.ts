@@ -13,7 +13,7 @@ export class ApiHatasi extends Error {
 
 /**
  * Backend'e JSON isteği gönderir.
- * credentials: 'include' -> oturum çerezi (HttpOnly) her istekle gider. Bkz. EMRE_DEVIR_NOTU.md.
+ * credentials: 'include' -> oturum çerezi (HttpOnly) her istekle gider. Bkz. Emre için yazılan backend notu.
  */
 export async function istek<T>(yol: string, secenek: RequestInit = {}): Promise<T> {
   let yanit: Response;

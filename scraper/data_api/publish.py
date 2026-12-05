@@ -1,17 +1,15 @@
-"""Archive-first publication into the currently supported RAW write endpoint.
-
-This module NEVER writes staging/core/analytics, marks a remote run complete,
-or assumes 409 means a successful earlier insert.
-"""
+"""Archive-first publication into RAW."""
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 import hashlib
 from pathlib import Path
 import re
+from secrets import token_hex
 from urllib.parse import parse_qsl, urlsplit
 
-from .client import decode_json
+from .client import RejectedWrite, UncertainWrite, decode_json, encode_json
 
 
 # Keep checkpoints created before the version label changed.
@@ -50,6 +48,13 @@ def _required(condition, message):
         raise ValueError(message)
 
 
+def _selected_year(row, year):
+    from scripts.database.load_archive import parse_int
+
+    value = row.get('yil')
+    return value == year if isinstance(value, Decimal) else parse_int(row, 'yil') == year
+
+
 def _archive_page(snapshot, path, entity, score, page, paths):
     raw = path.read_bytes()
     receipt = _json(path.with_suffix('.meta.json'))
@@ -79,17 +84,27 @@ def _archive_page(snapshot, path, entity, score, page, paths):
 
 def prepare_yokatlas(snapshot: Path):
     """Validate the entire snapshot (including missing pages) BEFORE any INSERT."""
-    from scripts.database.load_archive import ENTITIES, PATHS, source_files
+    from scripts.database.load_archive import PATHS, source_files
     snapshot = Path(snapshot).resolve()
     manifest = _json(snapshot / 'manifest.json')
     _required(isinstance(manifest, dict) and manifest.get('phase') in
               ('collected', 'archived', 'completed'), 'YÖK collection is not complete')
+    requested_year = manifest.get('requested_year')
+    if requested_year is not None:
+        _required(type(requested_year) is int and 1000 <= requested_year <= 9999,
+                  'Invalid YÖK snapshot year')
     expected = manifest.get('partitions')
     _required(isinstance(expected, dict), 'YÖK manifest has no partitions')
     pages = []
     seen = {}
     for entity, score, page, path in source_files(snapshot):
         item = _archive_page(snapshot, path, entity, score, page, PATHS)
+        if requested_year is not None and entity in ('programs', 'net_results'):
+            _required(all(_selected_year(row, requested_year) for row in item['rows']),
+                      f'Archive has records outside {requested_year}: {path.name}')
+            if entity == 'net_results':
+                _required(item['receipt']['request']['filters'].get('yil') == requested_year,
+                          f'Archive net request did not select {requested_year}: {path.name}')
         pages.append(item)
         name = entity if score is None else f'{entity}/{score}'
         seen.setdefault(name, []).append(item)
@@ -109,45 +124,99 @@ def prepare_yokatlas(snapshot: Path):
     return manifest, pages
 
 
-def publish_yokatlas(snapshot, ledger, client):
+def publish_yokatlas(snapshot, client, *, monitor=None):
     snapshot = Path(snapshot).resolve()
+    if monitor:
+        monitor.log('YÖK Atlas arşivi RAW aktarımı için doğrulanıyor.')
+        if monitor.should_stop():
+            raise KeyboardInterrupt
     manifest, pages = prepare_yokatlas(snapshot)
     snapshot_id = manifest.get('snapshot_id')
-    _required(isinstance(snapshot_id, str) and snapshot_id and '/' not in snapshot_id,
+    _required(isinstance(snapshot_id, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,127}', snapshot_id),
               'Invalid snapshot identity')
-    root = f'yokatlas/{snapshot_id}'
-    run = _publish_run(root, 'yokatlas', ledger, client)
-    run_id = run['ingestion_run_id']
-    record_count = 0
-    for item in pages:
-        rel = item['path'].relative_to(snapshot).as_posix()
-        payload = {
-            'ingestion_run_id': run_id,
-            'endpoint': item['endpoint'], 'method': item['method'],
-            'captured_at': item['captured_at'], 'http_status': item['receipt']['http_status'],
-            'source_hash_sha256': item['hash'], 'source_path': str(item['path']),
-            'payload': item['payload'],
-        }
-        if item['score'] is not None:
-            payload['score_type'] = item['score']
-            payload['page_number'] = item['page']
-        response = ledger.execute(f'{root}/{rel}/response', 'api_responses', payload, client)
-        response_id = response['api_response_id']
-        for index, record in enumerate(item['rows']):
-            # Record hash is a source-content fingerprint, not a uniqueness claim.
-            from .client import encode_json
-            record_hash = _sha(encode_json(record).encode('utf-8'))
-            ledger.execute(f'{root}/{rel}/record/{index}', 'source_records', {
-                'api_response_id': response_id,
-                'source_entity': item['entity'],
-                'source_array_index': index,
-                'record': record,
-                'record_hash_sha256': record_hash,
-            }, client)
-            record_count += 1
-    return {'source': 'yokatlas', 'run_id': run_id, 'responses': len(pages),
-            'records': record_count, 'local_publication': 'complete', 'remote_run_status': 'running'}
+    requested_year = manifest.get('requested_year')
+    if requested_year is not None:
+        pages = [item for item in pages if item['rows']]
+        _required(bool(pages), 'Selected YÖK year has no records to write')
 
+    coordinates = {}
+    for item in pages:
+        coordinate = item['entity']
+        if item['score'] is not None:
+            coordinate += f"/{item['score']}/{item['page']}"
+        coordinates[coordinate] = item
+
+    attempt = {'snapshot_id': snapshot_id, 'attempt': token_hex(16)}
+    if monitor and monitor.should_stop():
+        raise KeyboardInterrupt
+    run = None
+    try:
+        run = client.publish_yokatlas('start', {
+            **attempt, 'requested_year': requested_year, 'admin_run_id': getattr(monitor, 'run_id', None),
+            'manifest': {key: [item['hash'], len(item['rows'])] for key, item in coordinates.items()},
+        })
+        _required(run.get('status') in ('completed', 'running') and type(run.get('run_id')) is int
+                  and isinstance(run.get('pages'), dict), 'RAW API returned an invalid run')
+        run_id = run['run_id']
+        done = run['pages']
+        total = len(coordinates)
+        if monitor:
+            monitor.link_ingestion_run(run_id)
+            monitor.log(f'RAW aktarımı #{run_id} · {total} sayfa · {len(done)} sayfa hazır.')
+            monitor.progress(0, total + 1, 'RAW aktarımı')
+
+        if run['status'] == 'completed':
+            result = {
+                'responses': len(done), 'records': sum(page['records'] for page in done.values()),
+                'records_written': sum(page['records_written'] for page in done.values()),
+                'responses_reused': sum(page['response_reused'] for page in done.values()),
+                'status': run['status'],
+            }
+        else:
+            for index, (coordinate, item) in enumerate(coordinates.items(), 1):
+                if monitor and monitor.should_stop():
+                    raise KeyboardInterrupt
+                if coordinate not in done:
+                    try:
+                        response = client.publish_yokatlas('page', {
+                            **attempt, 'entity': item['entity'], 'score_type': item['score'],
+                            'page_number': item['page'], 'captured_at': item['captured_at'],
+                            'source_path': str(item['path']), 'body': item['path'].read_bytes().decode('utf-8'),
+                            'record_hashes': [_sha(encode_json(row).encode('utf-8')) for row in item['rows']],
+                        })
+                    except (RejectedWrite, UncertainWrite) as error:
+                        if monitor:
+                            monitor.log(f'RAW aktarımı {coordinate} sayfasında kesildi. {error}')
+                        raise
+                    if monitor:
+                        monitor.records(response['records_written'])
+                if monitor:
+                    monitor.progress(index, total + 1, f'RAW aktarımı · {coordinate}')
+            if monitor and monitor.should_stop():
+                raise KeyboardInterrupt
+            result = client.publish_yokatlas('complete', attempt)
+        _required(result.get('status') == 'completed', 'RAW API did not complete this run')
+    except (KeyboardInterrupt, Exception) as error:
+        if run is None and not isinstance(error, UncertainWrite):
+            raise
+        action = 'stopped' if isinstance(error, KeyboardInterrupt) else 'failed'
+        try:
+            closed = client.publish_yokatlas(action, attempt)
+            if monitor:
+                status_label = {'failed': 'Başarısız', 'stopped': 'Durduruldu', 'completed': 'Tamamlandı',
+                                'timed_out': 'Zaman aşımı'}.get(closed['status'], closed['status'])
+                monitor.summary(**{'RAW durumu': status_label})
+        except Exception:
+            if monitor:
+                monitor.warning('RAW çalışmasının son durumu API üzerinden doğrulanamadı.')
+        raise
+
+    if monitor:
+        monitor.progress(total + 1, total + 1, 'RAW aktarımı tamamlandı')
+    return {'source': 'yokatlas', 'run_id': run_id, 'responses': result['responses'],
+            'records': result['records'], 'records_written': result['records_written'],
+            'responses_reused': result['responses_reused'], 'local_publication': 'complete',
+            'remote_run_status': 'completed', 'requested_year': requested_year, 'snapshot_id': snapshot_id}
 
 def publish_report(archive, ledger, client):
     """Only the supported report_documents RAW contract. No staging writes."""

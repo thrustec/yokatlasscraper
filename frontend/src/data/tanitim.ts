@@ -1,7 +1,7 @@
 /**
  * Üniversite tanıtım bilgileri (kuruluş, yerleşke, web sitesi, kısa yazı).
  * Şimdilik 6 üniversite için ÖRNEK olarak elle yazıldı; ileride ETL'den `universite_tanitim` tablosuyla gelecek
- * (bkz. EMRE_DEVIR_NOTU.md). Anahtar YÖK'teki üniversite adı. Metinler t() ile İngilizceye çevrilir.
+ * (bkz. Emre için yazılan backend notu). Anahtar YÖK'teki üniversite adı. Metinler t() ile İngilizceye çevrilir.
  */
 export interface Tanitim {
   kurulus: number;

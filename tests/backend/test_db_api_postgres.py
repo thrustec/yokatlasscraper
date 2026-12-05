@@ -8,6 +8,7 @@ from unittest.mock import patch
 import psycopg
 from fastapi.testclient import TestClient
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from backend import db
 from backend.main import app
@@ -25,6 +26,8 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         cls.addClassCleanup(cls.admin.close)
         if not cls.admin.info.dbname.startswith('test_yokatlas_'):
             raise ValueError('Refusing to modify a database without the test_yokatlas_ prefix')
+        if not cls.admin.execute("SELECT 1 FROM pg_roles WHERE rolname='atlas_owner'").fetchone():
+            cls.admin.execute('CREATE ROLE atlas_owner')
         if not cls.admin.execute("SELECT 1 FROM pg_roles WHERE rolname='atlas_ingest'").fetchone():
             source = (MIGRATIONS / '000_roles.sql').read_text()
             source = source.replace('yokatlas_intelligence', sql.Identifier(cls.admin.info.dbname).as_string(cls.admin))
@@ -58,7 +61,7 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         CREATE VIEW analytics.api_test_view AS SELECT * FROM analytics.api_test_catalog;
         CREATE MATERIALIZED VIEW analytics.api_test_materialized AS SELECT * FROM analytics.api_test_catalog;
         CREATE TABLE analytics.api_test_empty (id integer);''')
-        for name in ('008_data_api_roles.sql', '009_api_runtime_roles.sql'):
+        for name in ('008_data_api_roles.sql', '009_api_runtime_roles.sql', '010_yokatlas_raw_batches.sql'):
             cls.admin.execute((MIGRATIONS / name).read_text())
         cls.admin.execute('''GRANT SELECT (id) ON raw.api_test_types TO atlas_scraper;
             GRANT SELECT (left_id, right_id) ON raw.api_test_composite TO atlas_scraper;''')
@@ -118,6 +121,31 @@ class PostgreSQLDataAPITests(unittest.TestCase):
         config = patch.dict(db.CONFIG, self.config)
         config.start()
         self.addCleanup(config.stop)
+
+    def test_raw_batch_resumes_existing_v2_run(self):
+        with self.admin.transaction(force_rollback=True):
+            details = {'snapshot_id': 'course-resume-v2', 'requested_year': 2026,
+                       'manifest': {'cities': ['0' * 64, 1]}, 'pages': {},
+                       'attempt': 'a' * 32}
+            run_id = self.admin.execute(
+                "INSERT INTO raw.ingestion_runs (source_system, scraper_version, details) "
+                "VALUES ('yokatlas', 'legacy-api-v2', %s) RETURNING ingestion_run_id",
+                (Jsonb(details),),
+            ).fetchone()[0]
+            request = {key: details[key] for key in ('snapshot_id', 'requested_year', 'manifest', 'attempt')}
+            response = self.admin.execute(
+                "SELECT raw.publish_yokatlas_v2('start', %s)", (Jsonb(request),),
+            ).fetchone()[0]
+            self.assertEqual(response['run_id'], run_id)
+            self.assertEqual(response['status'], 'running')
+            request['snapshot_id'] = 'course-new-v2'
+            new_id = self.admin.execute(
+                "SELECT raw.publish_yokatlas_v2('start', %s)", (Jsonb(request),),
+            ).fetchone()[0]['run_id']
+            version = self.admin.execute(
+                'SELECT scraper_version FROM raw.ingestion_runs WHERE ingestion_run_id=%s', (new_id,),
+            ).fetchone()[0]
+            self.assertEqual(version, 'yokatlas-api-v2')
 
     def insert(self, table='api_test_types', **data):
         return self.client.post('/api/db/write', headers=self.headers,

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import type { ProgramOzet } from '../data/tipler';
-import { sayi, t } from '../i18n';
+import { sayi, t, isim } from '../i18n';
 
 export interface DegisimSatiri {
   p: ProgramOzet;
@@ -19,7 +19,7 @@ export function DegisimListesi({ satirlar, okulGoster = false }: { satirlar: Deg
         <li key={p.id}>
           <Link to={`/program/${p.id}`}>
             <span>
-              <b>{t(p.ad)}</b>
+              <b>{isim(p.ad)}</b>
               {okulGoster && (
                 <small>
                   {p.universiteKisa} · {p.ilAd}

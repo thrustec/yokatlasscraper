@@ -251,3 +251,37 @@ textarea.input{min-height:80px;resize:vertical}
   .main{padding-block:20px 48px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- site kullanıcıları ---- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.su-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.su-search{position:relative;flex:1;min-width:200px;max-width:360px}
+.su-search svg{position:absolute;left:12px;top:50%;width:17px;height:17px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.su-search .input{padding-left:38px}
+.seg{display:inline-flex;background:var(--bg-2);border-radius:999px;padding:4px;gap:2px}
+.seg button{border:0;background:none;border-radius:999px;padding:7px 14px;font-weight:600;color:var(--muted);cursor:pointer;font-size:.88rem}
+.seg button span{font-variant-numeric:tabular-nums;opacity:.7;margin-left:2px}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(20,24,60,.12)}
+.su-name{display:inline-flex;align-items:center;gap:10px}
+.su-tbl tr.is-off .su-name,.su-tbl tr.is-off td:nth-child(4){opacity:.55}
+.su-acts{text-align:right;white-space:nowrap}
+.su-acts .btn{margin-left:6px}
+.su-acts .btn svg{width:15px;height:15px}
+.su-foot{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;padding-top:14px;border-top:1px dashed var(--line-2);color:var(--muted);font-size:.86rem}
+.su-foot svg{flex:none;width:17px;height:17px;margin-top:2px;color:var(--blue)}
+.pw-row{display:flex;gap:8px;flex-wrap:wrap}
+.pw-row .input{flex:1;min-width:180px}
+.cred{display:grid;gap:10px;margin-top:14px;padding:14px 16px;border-radius:var(--r-s);background:var(--blue-soft)}
+.cred span{display:block;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.cred b{font-size:1.05rem;overflow-wrap:anywhere;user-select:all}
+@media (max-width:700px){
+  .su-tbl thead{display:none}
+  .su-tbl,.su-tbl tbody,.su-tbl tr,.su-tbl td{display:block;width:100%}
+  .su-tbl tr{padding:12px 4px;border-bottom:1px solid var(--line)}
+  .su-tbl td{border:0;padding:3px 0}
+  .su-tbl td[data-l="No"]{display:none}
+  .su-tbl td[data-l="Durum"],.su-tbl td[data-l="Oluşturulma"]{display:inline-block;width:auto;margin-right:12px}
+  .su-acts{text-align:left;white-space:normal;padding-top:8px!important}
+  .su-acts .btn{margin:0 6px 6px 0}
+  .su-search{max-width:none}
+}

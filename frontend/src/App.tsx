@@ -2,17 +2,21 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { GirisGerekli } from './auth/GirisGerekli';
 import { SayfaYukleniyor } from './components/Durum';
+// Ana sayfanın kendisi (sahne ve yazılar) hemen gelir; ağır 3B harita kodu AnaSayfa içinde ayrıca iner.
+import { AnaSayfa } from './pages/home/AnaSayfa';
 
 // Her sayfanın kodu ayrı bir dosyada, yalnız o sayfa açılınca iner. Böylece örneğin bir program sayfası
-// açılırken ana sayfanın 3B haritası (three.js) ya da panolardaki grafik kodu (ECharts) indirilmez.
-const AnaSayfa = lazy(() => import('./pages/home/AnaSayfa').then((m) => ({ default: m.AnaSayfa })));
+// açılırken panolardaki grafik kodu (ECharts) ya da başka sayfaların kodu indirilmez.
 const AramaSayfasi = lazy(() => import('./pages/ara/AramaSayfasi').then((m) => ({ default: m.AramaSayfasi })));
 const BolumSayfasi = lazy(() => import('./pages/bolum/BolumSayfasi').then((m) => ({ default: m.BolumSayfasi })));
 const BolumlerSayfasi = lazy(() => import('./pages/bolumler/BolumlerSayfasi').then((m) => ({ default: m.BolumlerSayfasi })));
 const BulunamadiSayfasi = lazy(() => import('./pages/BulunamadiSayfasi').then((m) => ({ default: m.BulunamadiSayfasi })));
 const GirisSayfasi = lazy(() => import('./pages/giris/GirisSayfasi').then((m) => ({ default: m.GirisSayfasi })));
+import { KaydirmaYoneticisi } from './components/KaydirmaYoneticisi';
 const KarsilastirSayfasi = lazy(() => import('./pages/karsilastir/KarsilastirSayfasi').then((m) => ({ default: m.KarsilastirSayfasi })));
 const PanelSayfasi = lazy(() => import('./pages/panel/PanelSayfasi').then((m) => ({ default: m.PanelSayfasi })));
+const YeniProgramlarSayfasi = lazy(() => import('./pages/yeni/YeniProgramlarSayfasi').then((m) => ({ default: m.YeniProgramlarSayfasi })));
+const TabanSiralarSayfasi = lazy(() => import('./pages/trend/TabanSiralarSayfasi').then((m) => ({ default: m.TabanSiralarSayfasi })));
 const SiraSayfasi = lazy(() => import('./pages/sira/SiraSayfasi').then((m) => ({ default: m.SiraSayfasi })));
 const ProgramSayfasi = lazy(() => import('./pages/program/ProgramSayfasi').then((m) => ({ default: m.ProgramSayfasi })));
 const UniversiteSayfasi = lazy(() => import('./pages/universite/UniversiteSayfasi').then((m) => ({ default: m.UniversiteSayfasi })));
@@ -28,6 +32,7 @@ const UniversitelerSayfasi = lazy(() => import('./pages/universiteler/Universite
  *   /bolum/:slug         bir bölümün sayfası: harita, okullar, sıralar, TÜİK istihdamı (eğilim girişli)
  *   /karsilastir         beş üniversiteye kadar karşılaştırma (herkese açık)
  *   /karsilastir/programlar, /karsilastir/burs   program ve burs karşılaştırması (herkese açık)
+ *   /taban-siralar       dört yılın taban sırası ve kontenjanı (herkese açık)
  *   /sira                "Sıram var": sıraya göre Rahat / Sınırda / Zor tahmini (herkese açık)
  *   /giris    giriş
  *   /panel    analiz paneli (giriş gerekir)
@@ -56,11 +61,8 @@ export function App() {
 
   return (
     <>
-      {anaSayfaKuruldu && (
-        <Suspense fallback={null}>
-          <AnaSayfa aktif={anaSayfada} />
-        </Suspense>
-      )}
+      <KaydirmaYoneticisi />
+      {anaSayfaKuruldu && <AnaSayfa aktif={anaSayfada} />}
       <Suspense fallback={anaSayfada ? null : <SayfaYukleniyor />}>
         <Routes>
           <Route path="/" element={null} />
@@ -74,6 +76,9 @@ export function App() {
           <Route path="/panel/karsilastir" element={<Yonlendir yol="/karsilastir/programlar" />} />
           <Route path="/panel/burs" element={<Yonlendir yol="/karsilastir/burs" />} />
           <Route path="/panel/universite-karsilastir" element={<Yonlendir yol="/karsilastir" />} />
+          <Route path="/yeni-programlar" element={<YeniProgramlarSayfasi />} />
+          <Route path="/taban-siralar" element={<TabanSiralarSayfasi />} />
+          <Route path="/panel/trend" element={<Yonlendir yol="/taban-siralar" />} />
           <Route path="/sira" element={<SiraSayfasi />} />
           <Route path="/program/:id" element={<ProgramSayfasi />} />
           <Route path="/giris" element={<GirisSayfasi />} />

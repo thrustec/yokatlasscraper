@@ -5,10 +5,11 @@ import { useOturum } from '../../auth/OturumContext';
 import { BolumArama } from '../../components/BolumArama';
 import { DIL, sayi, t } from '../../i18n';
 import markup from './homeMarkup.html?raw';
-import { initHome } from './homeLegacy.js';
 import { ORNEK_MOD } from '../../api/ayarlar';
 import { ilProfilleriGetir, programlariGetir, tumYillariGetir, universiteleriGetir } from '../../api/katalog';
 import { gercekVeriyiYerlestir } from '../../data/ornek/uret.js';
+import { sahneyiBaslat } from './sahne.js';
+import { ANALIZ_MENUSU, kilitSvg } from '../../data/analizler';
 
 // İşaretlemedeki {{Türkçe metin}} parçaları seçili dile çevrilir; {{@...}} parçaları aşağıdaki özel değerlerdir.
 const OZEL: Record<string, string> = {
@@ -36,26 +37,53 @@ export function AnaSayfa({ aktif }: { aktif: boolean }) {
   // "Ne okumak istersin?" bölümündeki React arama kutusunun yeri (işaretlemede #bolumAraYer).
   const [araYeri, setAraYeri] = useState<HTMLElement | null>(null);
 
+  // Menüdeki analiz listesi: herkese açıklar üstte; kilit giriş yapılınca açılır.
+  useEffect(() => {
+    const menu = kok.current?.querySelector('#analizMenu');
+    if (!menu) return;
+    menu.innerHTML = ANALIZ_MENUSU()
+      .map((a) => {
+        const kilit = a.giris
+          ? `<span class="acilir-kilit${kullanici ? ' acik' : ''}" title="${kullanici ? t('Giriş yaptın') : t('Giriş ister')}">${kilitSvg(!!kullanici)}</span>`
+          : '';
+        return `<a href="${a.yol}" data-link><span class="acilir-metin"><b>${t(a.ad)}</b><small>${t(a.aciklama)}</small></span>${kilit}</a>`;
+      })
+      .join('');
+  }, [kullanici]);
+
   useEffect(() => {
     let iptal = false;
+    // Açılış sahnesi ve menüdeki analiz listesi veriye bağlı değil: hemen kurulsun.
+    sahneyiBaslat();
+    // Haritanın ve animasyonların kodu (three.js) veriyle aynı anda iner; sahne bu sırada görünür kalır.
+    const motor = import('./homeLegacy.js');
     (async () => {
       // Dosya / gerçek modda harita, şehir kartları ve öne çıkanlar veritabanı verisiyle kurulur.
       // Veri gelmezse sayfa örnek veriyle açılır ve kendi metinleri "örnek" der.
       if (!ORNEK_MOD) {
+        // Gerçek modda ASLA örnek sayı gösterilmez (merve, 2 Ara): veri gelmezse bir kez daha dener, yine gelmezse hata yazar.
+        const yukle = async () => {
+          const [ps, us, yillar, iller] = await Promise.all([programlariGetir(), universiteleriGetir(), tumYillariGetir(), ilProfilleriGetir().catch(() => [])]);
+          return { ps, us, yillar, iller };
+        };
         try {
-          // İl profili (dış veri) gelmezse yalnız o kısımlar örnek kalır.
-          const [ps, us, yillar, iller] = await Promise.all([
-            programlariGetir(),
-            universiteleriGetir(),
-            tumYillariGetir(),
-            ilProfilleriGetir().catch(() => []),
-          ]);
+          let v;
+          try {
+            v = await yukle();
+          } catch {
+            await new Promise((r) => setTimeout(r, 1500));
+            v = await yukle();
+          }
           if (iptal) return;
-          gercekVeriyiYerlestir(ps, us, yillar, iller);
+          gercekVeriyiYerlestir(v.ps, v.us, v.yillar, v.iller);
         } catch (e) {
-          console.warn('Ana sayfa verisi yüklenemedi, örnek veri gösteriliyor.', e);
+          console.warn('Ana sayfa verisi yüklenemedi.', e);
+          const k = kok.current?.querySelector('#stage');
+          if (k) k.innerHTML = `<p class="liste-bos" role="alert" style="padding:24px">${t('Veriler şu an yüklenemedi. Sayfayı yenile; sorun sürerse biraz sonra tekrar dene.')}</p>`;
+          return;
         }
       }
+      const { initHome } = await motor;
       if (iptal) return;
       initHome();
       setAraYeri(kok.current?.querySelector<HTMLElement>('#bolumAraYer') ?? null);

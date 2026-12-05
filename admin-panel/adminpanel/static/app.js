@@ -77,6 +77,10 @@ const I = {
   db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
   team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="18" height="18" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.5c2.6.2 4.4 2 5 4.5"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.9-4 4-6.5 8-6.5s7.1 2.5 8 6.5"/><path d="M17.5 3.5 19 5l3-3" stroke-width="2.2"/></svg>',
+  key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 9-9M17 6l3 3M14.5 8.5l2 2"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
   warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
@@ -186,6 +190,7 @@ const routes = [
   [/^kapsam$/, pageCoverage],
   [/^bildirimler$/, pageAlerts],
   [/^ekip$/, pageTeam],
+  [/^site-kullanicilari$/, pageSiteUsers],
 ];
 
 async function route() {
@@ -213,6 +218,7 @@ function renderShell(h) {
     ["kalite", "Veri kalitesi", "Kalite", I.check],
     ["kapsam", "Veri kapsamı", "Kapsam", I.db],
     ["bildirimler", "E-posta bildirimleri", "Bildirim", I.bell],
+    ["site-kullanicilari", "Site kullanıcıları", "Kullanıcı", I.people],
     ["ekip", "Ekip ve işlem kaydı", "Ekip", I.team],
   ];
   const active = h.startsWith("bot/") || h === "yeni-bot" ? "" : h;
@@ -842,7 +848,7 @@ async function pageTeam(main) {
       <section class="card"><div class="card-head"><h2>İşlem kaydı</h2><span class="muted">son 150</span></div>${auditTable(audit, "Henüz kayıt yok.")}</section></div>`;
   const userModal = (u) => modal(`<h2>${u ? esc(u.full_name) : "Ekip üyesi ekle"}</h2>
     <form class="form" id="uf" novalidate style="margin-top:12px">
-      ${u ? "" : `<div class="field"><label for="u_un">Kullanıcı adı</label><input class="input" id="u_un" autocapitalize="none" placeholder="ör. kullanıcı"></div>`}
+      ${u ? "" : `<div class="field"><label for="u_un">Kullanıcı adı</label><input class="input" id="u_un" autocapitalize="none" placeholder="ör. ogrenci"></div>`}
       <div class="field"><label for="u_fn">Ad soyad</label><input class="input" id="u_fn" value="${esc(u?.full_name || "")}"></div>
       <div class="field"><label for="u_em">E-posta</label><input class="input" id="u_em" type="email" value="${esc(u?.email || "")}"></div>
       <div class="field"><label for="u_pw">${u ? "Yeni parola (değiştirmeyecekseniz boş bırakın)" : "Parola"}</label><input class="input" id="u_pw" type="password" autocomplete="new-password"><span class="hint">En az 10 karakter. Kişiye güvenli bir yoldan iletin; ilk girişte kendisi değiştirebilir.</span></div>
@@ -866,6 +872,108 @@ async function pageTeam(main) {
   });
   $("#addUser").onclick = () => userModal(null);
   $$("[data-u]").forEach((b) => (b.onclick = () => userModal(users.find((u) => u.user_id === +b.dataset.u))));
+}
+
+/* ------------------------------------------------------------------ site kullanıcıları (auth.users) */
+function randomPassword() {
+  // Karışması kolay harfler (l, 1, I, O, 0) yok; 14 karakter.
+  const abc = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", sym = "!?#%+=";
+  const r = new Uint32Array(14); crypto.getRandomValues(r);
+  let p = [...r].map((n) => abc[n % abc.length]);
+  p[3] = sym[r[3] % sym.length]; p[9] = "23456789"[r[9] % 8];
+  return p.join("");
+}
+
+function pwField(id, label) {
+  return `<div class="field"><label for="${id}">${label}</label>
+    <div class="pw-row"><input class="input mono" id="${id}" type="password" autocomplete="new-password" spellcheck="false">
+      <button type="button" class="btn btn-ghost btn-sm" data-show="${id}" aria-pressed="false">Göster</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-gen="${id}">Rastgele üret</button></div>
+    <span class="hint">En az 8 karakter. Parolayı kişiye güvenli bir yoldan (yüz yüze, özel mesaj) iletin; kaydettikten sonra bir daha görüntülenemez.</span></div>`;
+}
+function wirePw(m) {
+  $$("[data-show]", m).forEach((b) => (b.onclick = () => {
+    const i = $("#" + b.dataset.show, m), show = i.type === "password";
+    i.type = show ? "text" : "password"; b.textContent = show ? "Gizle" : "Göster"; b.setAttribute("aria-pressed", show);
+  }));
+  $$("[data-gen]", m).forEach((b) => (b.onclick = () => {
+    const i = $("#" + b.dataset.gen, m); i.value = randomPassword(); i.type = "text";
+    const s = $(`[data-show="${b.dataset.gen}"]`, m); s.textContent = "Gizle"; s.setAttribute("aria-pressed", "true");
+    i.focus(); i.select();
+  }));
+}
+/* kayıt sonrası parolayı bir kez göster, kopyalama düğmesiyle */
+function showOnce(m, title, username, pw) {
+  m.innerHTML = `<h2>${title}</h2>
+    <p class="muted">Bu bilgileri şimdi kişiye iletin. Pencereyi kapatınca parola bir daha görüntülenemez.</p>
+    <div class="cred"><div><span>Kullanıcı adı</span><b class="mono">${esc(username)}</b></div><div><span>Parola</span><b class="mono">${esc(pw)}</b></div></div>
+    <div class="acts"><button class="btn btn-ghost" id="cp">Kopyala</button><button class="btn btn-primary" data-close>Tamam</button></div>`;
+  $("#cp", m).onclick = async (e) => {
+    const btn = e.currentTarget;
+    try { await navigator.clipboard.writeText(`Kullanıcı adı: ${username}\nParola: ${pw}`); btn.textContent = "Kopyalandı"; }
+    catch { toast("Kopyalanamadı; bilgileri elle seçip kopyalayın.", true); }
+  };
+  $("[data-close]", m).focus();
+}
+
+async function pageSiteUsers(main) {
+  main.innerHTML = `<div class="page-head"><div><h1>Site kullanıcıları</h1><p>Bu bölümden açılan hesaplarla ÜniRota ana sitesine giriş yapılır. Admin paneline erişim için <a href="#/ekip">Ekip</a> sayfasını kullanın.</p></div>
+      <button class="btn btn-primary" id="addSU">${I.plus} Site hesabı aç</button></div>
+    <div class="stack">
+      <section class="card">
+        <p>Yeni hesap için kullanıcı adı ve parola belirleyin. Hesap oluşturulunca ana sitede kullanılabilir.</p>
+        <p id="suResult" role="status"></p>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Mevcut kullanıcılar</h2><span class="muted" id="suCount"></span></div>
+        <div id="suUsers"><p class="muted">Kullanıcılar yükleniyor…</p></div>
+      </section>
+    </div>`;
+  let users = [], demoMode = false;
+  const renderUsers = () => {
+    $("#suCount", main).textContent = demoMode ? "Örnek veriler" : `${users.length} kullanıcı`;
+    $("#suUsers", main).innerHTML = users.length
+      ? `<div class="tbl-wrap"><table><thead><tr><th>Kullanıcı adı</th><th>Durum</th><th>Oluşturulma</th></tr></thead><tbody>
+          ${users.map((u) => `<tr><td class="mono">${esc(u.username)}</td><td><span class="pill ${u.is_active ? "s-idle" : "s-off"}">${u.is_active ? "Aktif" : "Pasif"}</span></td><td>${fmtDate(u.created_at)}</td></tr>`).join("")}
+        </tbody></table></div>`
+      : `<div class="empty">Henüz site hesabı yok.</div>`;
+  };
+  try {
+    const result = await api("/api/site-users");
+    users = result.users || [];
+    demoMode = result.mode === "demo";
+    renderUsers();
+  } catch (e) {
+    $("#suUsers", main).innerHTML = `<p class="muted" role="alert">${esc(e.message)}</p>`;
+  }
+  const addModal = () => modal(`<h2>Yeni site kullanıcısı</h2>
+    <form class="form" id="af" novalidate style="margin-top:12px">
+      <div class="field"><label for="a_un">Kullanıcı adı</label><input class="input mono" id="a_un" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="ör. ayse.yilmaz">
+        <span class="hint" id="a_hint">Küçük harf, rakam, nokta, alt çizgi ve tire. Büyük harfler küçültülür.</span></div>
+      ${pwField("a_pw", "Parola")}
+      <div class="form-err" id="aerr" role="alert"></div>
+      <div class="acts"><button type="button" class="btn btn-ghost" data-close>Vazgeç</button><button class="btn btn-primary" type="submit">Hesabı oluştur</button></div></form>`,
+    (m) => {
+      wirePw(m);
+      const un = $("#a_un", m), hint = $("#a_hint", m), hint0 = hint.textContent;
+      un.oninput = () => { const v = un.value.trim().toLowerCase(); hint.innerHTML = v && v !== un.value ? `Şöyle kaydedilecek: <b class="mono">${esc(v)}</b>` : esc(hint0); };
+      $("#af", m).onsubmit = async (e) => {
+        e.preventDefault();
+        const username = un.value.trim().toLowerCase(), pw = $("#a_pw", m).value, err = $("#aerr", m);
+        if (!/^[a-z0-9._-]{2,40}$/.test(username)) { err.textContent = "Kullanıcı adı 2-40 karakter olmalı; Türkçe karakter ve boşluk kullanmayın."; un.focus(); return; }
+        if (pw.length < 8) { err.textContent = "Parola en az 8 karakter olmalı."; $("#a_pw", m).focus(); return; }
+        err.textContent = "";
+        const btn = e.submitter; btn.disabled = true; btn.textContent = "Oluşturuluyor…";
+        try {
+          const u = await api("/api/site-users", { method: "POST", body: { username, password: pw } });
+          users.push(u);
+          renderUsers();
+          $("#suResult", main).textContent = `${u.username} hesabı oluşturuldu. Ana sitede giriş yapabilir.`;
+          showOnce(m, "Hesap oluşturuldu", u.username, pw);
+        } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = "Hesabı oluştur"; }
+      };
+    });
+  $("#addSU").onclick = addModal;
 }
 
 /* ------------------------------------------------------------------ başlat */

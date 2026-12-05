@@ -9,7 +9,7 @@
   --ink:#1D1A3A; --muted:#675866; --blue:#3448D8; --on-blue:#FFFFFF; --blue-soft:#E4E5FB;
   --green:#1FAF55; --green-soft:#DDF5E4; --yellow:#FFC531; --yellow-2:#F2B41F; --yellow-soft:#FFF0C4; --coral:#FF6150; --coral-soft:#FFE0DA; --on-st:#1D1A3A;
   --navy:#1D1A3A; --on-navy:#F3F1FF; --on-navy-soft:#B9B4D6; --desk:#3A2F5E;
-  --m-top:#FFF9F4; --m-side:#E7B4A2; --m-line:#E0A491; --m-hover:#FFE1CF;
+  --m-top:#FFF9F4; --m-yok:#ADA2AA; --m-side:#E7B4A2; --m-line:#E0A491; --m-hover:#FFE1CF;
   --m-r1:#E4E0FA; --m-r2:#BFB6F2; --m-r3:#9688E3; --m-r4:#6656C9; --m-r5:#3D3196;
   --plane:#FFFFFF; --plane-2:#D9D3F7; --bld:#FFC531; --bld-v:#FF6150;
   --skin:#E8B58F; --skin-2:#D49B76; --hair:#1D1A3A;
@@ -28,15 +28,15 @@
   --ink:#F1EEFF; --muted:#B0B2D4; --blue:#8B9BFF; --on-blue:#0B1026; --blue-soft:#252D60;
   --green:#3DCF7A; --green-soft:#133626; --yellow:#FFD45C; --yellow-2:#E9B93A; --yellow-soft:#3A3014; --coral:#FF7C6C; --coral-soft:#3E1F1C; --on-st:#0B1026;
   --navy:#060A1A; --on-navy:#F1EEFF; --on-navy-soft:#A4A6CB; --desk:#4A5596;
-  --m-top:#212B5E; --m-side:#0C1333; --m-line:#3C4B8E; --m-hover:#2E3B7C;
-  --m-r1:#2E2F72; --m-r2:#4A43A0; --m-r3:#6E62CB; --m-r4:#9C8FEA; --m-r5:#D2C9FF;
+  --m-top:#212B5E; --m-yok:#6B6E80; --m-side:#0C1333; --m-line:#3C4B8E; --m-hover:#2E3B7C;
+  --m-r1:#245A8F; --m-r2:#22999E; --m-r3:#3FC48A; --m-r4:#B4E067; --m-r5:#FFF4B8;
   --plane:#FFFFFF; --plane-2:#B9B3E8; --bld:#FFD45C; --bld-v:#FF8A7A;
   --skin:#D9A47E; --skin-2:#C08A66; --hair:#0B1026;
   --wood:#4C437C; --wood-2:#373063; --board:#1E3D3A; --chalk:#DCE8E0; --screen:#ECE9FF; --hood:#5468F0; --hood-2:#3D4FC4; --hair-b:#7A5240;
   --m-sel:#2B3570; --m-dim:#131940; --urban:#34407F; --town:#8692E0; --road:#5463B0; --pin-ring:#0B1026;
   --edge:#2E2262;
-  --bg-bol:radial-gradient(60% 50% at 88% 22%,rgba(255,124,108,.14),transparent 70%),radial-gradient(55% 45% at 6% 80%,rgba(139,155,255,.18),transparent 70%),linear-gradient(180deg,#2E2262,#3A1F5E);
-  --bg-yak:radial-gradient(50% 40% at 92% 72%,rgba(61,207,122,.10),transparent 70%),linear-gradient(180deg,#3A1F5E 0%,#202D6B 55%,#123E5E 100%);
+  --bg-bol:radial-gradient(60% 50% at 88% 22%,rgba(255,124,108,.14),transparent 70%),radial-gradient(50% 32% at 6% 50%,rgba(139,155,255,.18),transparent 70%),linear-gradient(180deg,#2E2262,#3A1F5E);
+  --bg-yak:radial-gradient(50% 30% at 92% 60%,rgba(61,207,122,.10),transparent 70%),linear-gradient(180deg,#3A1F5E 0%,#202D6B 55%,#123E5E 100%);
   --bg-sir:linear-gradient(180deg,#123E5E,#173B63);
   --bg-deg:radial-gradient(55% 45% at 10% 35%,rgba(255,212,92,.09),transparent 70%),linear-gradient(180deg,#173B63,#2A2766);
   --bg-yan:radial-gradient(55% 45% at 90% 30%,rgba(255,124,108,.14),transparent 70%),linear-gradient(180deg,#2A2766,#4A2056);
@@ -51,15 +51,15 @@
   --ink:#F1EEFF; --muted:#B0B2D4; --blue:#8B9BFF; --on-blue:#0B1026; --blue-soft:#252D60;
   --green:#3DCF7A; --green-soft:#133626; --yellow:#FFD45C; --yellow-2:#E9B93A; --yellow-soft:#3A3014; --coral:#FF7C6C; --coral-soft:#3E1F1C; --on-st:#0B1026;
   --navy:#060A1A; --on-navy:#F1EEFF; --on-navy-soft:#A4A6CB; --desk:#4A5596;
-  --m-top:#212B5E; --m-side:#0C1333; --m-line:#3C4B8E; --m-hover:#2E3B7C;
-  --m-r1:#2E2F72; --m-r2:#4A43A0; --m-r3:#6E62CB; --m-r4:#9C8FEA; --m-r5:#D2C9FF;
+  --m-top:#212B5E; --m-yok:#6B6E80; --m-side:#0C1333; --m-line:#3C4B8E; --m-hover:#2E3B7C;
+  --m-r1:#245A8F; --m-r2:#22999E; --m-r3:#3FC48A; --m-r4:#B4E067; --m-r5:#FFF4B8;
   --plane:#FFFFFF; --plane-2:#B9B3E8; --bld:#FFD45C; --bld-v:#FF8A7A;
   --skin:#D9A47E; --skin-2:#C08A66; --hair:#0B1026;
   --wood:#4C437C; --wood-2:#373063; --board:#1E3D3A; --chalk:#DCE8E0; --screen:#ECE9FF; --hood:#5468F0; --hood-2:#3D4FC4; --hair-b:#7A5240;
   --m-sel:#2B3570; --m-dim:#131940; --urban:#34407F; --town:#8692E0; --road:#5463B0; --pin-ring:#0B1026;
   --edge:#2E2262;
-  --bg-bol:radial-gradient(60% 50% at 88% 22%,rgba(255,124,108,.14),transparent 70%),radial-gradient(55% 45% at 6% 80%,rgba(139,155,255,.18),transparent 70%),linear-gradient(180deg,#2E2262,#3A1F5E);
-  --bg-yak:radial-gradient(50% 40% at 92% 72%,rgba(61,207,122,.10),transparent 70%),linear-gradient(180deg,#3A1F5E 0%,#202D6B 55%,#123E5E 100%);
+  --bg-bol:radial-gradient(60% 50% at 88% 22%,rgba(255,124,108,.14),transparent 70%),radial-gradient(50% 32% at 6% 50%,rgba(139,155,255,.18),transparent 70%),linear-gradient(180deg,#2E2262,#3A1F5E);
+  --bg-yak:radial-gradient(50% 30% at 92% 60%,rgba(61,207,122,.10),transparent 70%),linear-gradient(180deg,#3A1F5E 0%,#202D6B 55%,#123E5E 100%);
   --bg-sir:linear-gradient(180deg,#123E5E,#173B63);
   --bg-deg:radial-gradient(55% 45% at 10% 35%,rgba(255,212,92,.09),transparent 70%),linear-gradient(180deg,#173B63,#2A2766);
   --bg-yan:radial-gradient(55% 45% at 90% 30%,rgba(255,124,108,.14),transparent 70%),linear-gradient(180deg,#2A2766,#4A2056);
@@ -93,6 +93,15 @@ a{color:inherit}
 .links{display:flex;gap:2px;align-items:center}
 .links a{text-decoration:none;font-weight:600;font-size:.98rem;padding:10px 14px;border-radius:999px;transition:background-color .2s}
 .links a:hover,.links a[aria-current]{background:var(--bg-2)}
+.links .acilir{position:relative}
+.links .acilir-liste{position:absolute;top:100%;left:50%;width:330px;margin-left:-165px;padding:8px;display:grid;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 18px 40px rgba(20,20,60,.16);opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .18s,transform .18s var(--ease),visibility 0s .18s;z-index:60}
+.links .acilir:hover .acilir-liste,.links .acilir:focus-within .acilir-liste{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+.links .acilir-liste a{white-space:normal;display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;padding:9px 12px}
+.links .acilir-metin{display:grid;gap:2px;min-width:0}
+.links .acilir-liste b{font-weight:700}
+.links .acilir-liste small{color:var(--muted);font-size:.84rem;font-weight:600}
+.acilir-kilit{flex:none;display:inline-grid;place-items:center;color:var(--muted)}
+.acilir-kilit.acik{color:var(--green)}
 .links a.cta{background:var(--ink);color:var(--bg);margin-left:6px}
 .links a.cta:hover,.links a.cta[aria-current]{background:var(--blue);color:var(--on-blue)}
 .tools{display:flex;gap:6px;margin-left:8px}
@@ -107,7 +116,7 @@ a{color:inherit}
 /* gökyüzü: açılış sahnesi ile harita aynı gökyüzünü paylaşır */
 .skyw{position:relative;isolation:isolate;background:linear-gradient(180deg,var(--s1) 0%,var(--s2) 26%,var(--s3) 50%,var(--s4) 72%,var(--s5) 100%)}
 .skybg{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
-.cloud{position:absolute;left:0;fill:var(--cloud);animation:drift linear infinite;will-change:transform}
+.cloud{overflow:visible;position:absolute;left:0;fill:var(--cloud);animation:drift linear infinite;will-change:transform}
 @keyframes drift{from{transform:translateX(-30vw)}to{transform:translateX(130vw)}}
 .stars{position:absolute;inset:0;opacity:0;transition:opacity .6s}
 .stars circle{fill:#fff;animation:tw 3s ease-in-out infinite}
@@ -132,6 +141,12 @@ a{color:inherit}
 .stick.pt .stx .btn{margin-top:14px}
 .hint{position:absolute;left:var(--m);bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;z-index:2;transition:opacity .4s;background:var(--glass);border-radius:999px;padding:8px 16px 10px}
 .hint i{display:block;width:3px;height:24px;border-radius:2px;background:currentColor;animation:hint 1.6s var(--ease) infinite;transform-origin:top}
+/* Açılış sahnesi: kısa hâl (daha önce izleyenler) tek ekran; "Tanıtımı atla / oynat" düğmesi sağ altta */
+.scene.kisa{height:100vh;height:100svh}
+.sahne-dugme{position:absolute;right:var(--m);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:3;display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;color:var(--ink);background:var(--glass);border:1.5px solid var(--line);border-radius:999px;padding:10px 18px;cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.sahne-dugme:hover{background:var(--card);transform:translateY(-2px)}
+.sahne-dugme:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.sahne-dugme[hidden]{display:none}
 @keyframes hint{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
 
 /* 2. harita bölümü */
@@ -196,6 +211,7 @@ svg.flat text{font-family:var(--ff);font-weight:700;fill:var(--ink);paint-order:
 .legend .ends{display:flex;justify-content:space-between;font-weight:700;font-size:.88rem}
 .legend small{color:var(--muted);font-weight:600;font-size:.8rem;line-height:1.3}
 .legend .lg-e{color:var(--muted);font-weight:600}
+.legend .lg-yok{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.88rem}.legend .lg-yok i{width:22px;height:12px;border-radius:3px;background:var(--m-yok)}
 .edge{position:absolute;left:0;bottom:-1px;width:100%;height:60px;z-index:2;pointer-events:none;display:block}
 .edge path{fill:var(--edge);transition:fill .4s}
 @media (max-width:1000px){
@@ -471,7 +487,9 @@ svg.flat .ring2{fill:var(--blue);fill-opacity:.08;stroke:var(--blue);stroke-widt
   border-radius:4px;outline:3px dashed var(--card);outline-offset:-7px}
 .pc .stamp svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .pc .pm{position:absolute;right:62px;top:46px;width:70px;height:40px;opacity:.5;pointer-events:none}
-.pc{position:relative}
+.pc{position:relative;text-decoration:none}
+.pc .gl{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pc .gl .kilit{width:14px;height:14px}
 .pc h3{font-family:var(--fh);font-weight:600;font-size:1.85rem;line-height:1;grid-column:1;grid-row:1/3;align-self:start;padding-right:8px}
 .pc .ln{grid-column:1/-1;border-top:2px dashed var(--line);padding-top:10px;color:var(--muted);font-size:.95rem;font-weight:600;line-height:1.35}
 .pc .ln b{color:var(--blue);white-space:nowrap}
@@ -631,4 +649,127 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:40px;background
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.001ms!important;transition-delay:0s!important}
+}
+/* Haritadaki üniversite penceresi: üstte kampüs görseli + logo, ikonlu kutular, bölüm grupları */
+.ukap{position:relative;margin:-30px -30px 20px;border-radius:var(--r) var(--r) 0 0;overflow:visible}
+.ukap-resim{position:relative;height:190px;overflow:hidden;border-radius:var(--r) var(--r) 0 0;background:linear-gradient(180deg,var(--s2),var(--s4))}
+.ukap-resim svg{display:block;width:100%;height:100%}
+.ukap-foto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s ease}
+.ukap-foto.hazir{opacity:1}
+.ukap-logo{position:absolute;left:24px;bottom:-26px;width:64px;height:64px;object-fit:contain;background:#fff;border-radius:16px;padding:6px;box-shadow:0 8px 22px rgba(20,20,60,.18);opacity:0;transition:opacity .4s ease}
+.ukap-logo.hazir{opacity:1}
+.ukap:has(.ukap-logo.hazir)+.plate{margin-top:14px}
+.uk-ust div{display:flex;flex-direction:column;gap:2px}
+.uk-ic{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--card);color:var(--ink);margin-bottom:6px}
+.uk-ic svg{width:17px;height:17px}
+.uk-gruplar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.uk-grup{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:var(--r-s);padding:8px 10px;min-width:0}
+.uk-daire{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.uk-daire svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.uk-gy{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.uk-gy b{font-weight:700;font-size:.95rem}
+.uk-gy b i{font-style:normal;color:var(--muted);font-weight:600;margin-left:2px}
+.uk-gy small{color:var(--muted);font-weight:600;font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uk-daha{display:block;margin-top:10px;color:var(--muted);font-weight:600;font-size:.92rem}
+@media (max-width:760px){.ukap{margin:-22px -22px 18px}.ukap-resim{height:150px}}
+@media (max-width:520px){.uk-gruplar{grid-template-columns:1fr}}
+
+/* "Ne okumak istersin?" kutusu ekrana sığsın (merve, 1 Ara): masaüstünde kutu ekran boyunu aşmaz, yanında sabit durur */
+@media (min-width:981px){
+  .bpanel{max-height:calc(100vh - 110px);max-height:calc(100svh - 110px);overflow:auto;padding:22px 26px;min-height:0;scrollbar-width:thin}
+  .bp-top{gap:12px}
+  .bp-top .disc{width:50px;height:50px}
+  .bp-top svg{width:26px;height:26px}
+  .bp-top h3{font-size:clamp(1.3rem,1rem + .9vw,1.75rem)}
+  .bp-nums{gap:22px;margin:12px 0 4px}
+  .bp-nums b{font-size:1.55rem}
+  .bp-map{margin-top:8px}
+  .bp-map .stage{aspect-ratio:2.7/1;min-height:150px}
+  .bp-cap{font-size:.82rem;margin-top:4px}
+  .range{margin:12px 0 14px}
+  .range .lb{margin-bottom:8px}
+  .track{height:14px}
+  .ends{margin-top:6px;font-size:.9rem}
+  .range .expl{margin-top:4px;font-size:.9rem}
+  .bp-acts{gap:8px}
+  .bp-acts .btn{padding:10px 16px;font-size:.95rem;white-space:nowrap}
+}
+
+/* "Türkiye'yi keşfet" tek ekrana sığsın (merve, 1 Ara): masaüstünde konular haritanın üstünde tek sıra düğme,
+   harita tam genişlik, renk açıklaması haritanın sol alt köşesinde. Şehir görünümünde eski iki sütun kalır. */
+@media (min-width:1001px){
+  #harita{scroll-margin-top:72px;padding-top:14px}
+  #harita .mhead h2{font-size:clamp(2rem,1.2rem + 1.6vw,2.9rem)}
+  #harita .mhead p{margin-top:4px;font-size:1.05rem}
+  .search{margin:12px auto 12px;padding:10px 12px 8px;gap:8px 12px}
+  .search .inp,.search .go{height:2.9rem}
+  .search .sbox .mag{bottom:12px}
+  .mgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"l" "s";gap:12px;align-items:stretch}
+  .lcol{display:contents}
+  .lenses{grid-area:l;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .lens{grid-template-columns:auto auto;gap:0 9px;padding:5px 16px 5px 5px;border-radius:999px}
+  .lens .di{grid-row:auto;width:34px;height:34px}
+  .lens .di svg{width:19px;height:19px}
+  .lens b{font-size:.97rem;white-space:nowrap}
+  .lens small{display:none}
+  .lens:hover{transform:translateY(-2px)}
+  .lens.lb{padding-right:42px}
+  .lens .lx{right:6px;width:26px;height:26px}
+  .mgrid{--ksh:clamp(360px,calc(100vh - 385px),760px);--ksh:clamp(360px,calc(100svh - 385px),760px)}
+  .stagebox{grid-area:s;aspect-ratio:auto;height:var(--ksh);max-height:none;min-height:0}
+  .legend{grid-area:s;align-self:end;justify-self:end;margin:0 10px 8px 0;max-width:230px;padding:8px 12px;box-shadow:0 10px 30px rgba(29,26,58,.14)}
+  .mgrid:has(.lcol.city){grid-template-columns:300px minmax(0,1fr);grid-template-areas:"c s"}
+  .lcol.city .cpanel{grid-area:c;align-self:start;height:var(--ksh);display:flex;flex-direction:column;gap:9px;overflow:auto;scrollbar-width:thin;padding:14px}
+  .lcol.city .cpanel>*{flex:0 0 auto}
+  .lcol.city .cp-back{align-self:flex-start;padding:7px 12px;font-size:.9rem}
+  .lcol.city .cp-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .lcol.city .cp-h h3{margin-top:0;font-size:clamp(1.5rem,1.2rem + .7vw,1.9rem)}
+  .lcol.city .cpanel .stats div{padding:6px 9px}
+  .lcol.city .cpanel .stats b{font-size:1.05rem}
+  .lcol.city .cp-prof{font-size:.88rem}
+  .lcol.city .cpanel .ulist{flex:1 1 auto;min-height:110px;max-height:none;display:grid;gap:6px;align-content:start}
+}
+
+/* "Evine yakın okullar" tek ekrana sığsın (merve, 1 Ara): masaüstünde başlık ve üst kutu daha alçak,
+   harita ekran boyuna göre; yandaki şehir listesi haritayla aynı boyda, kendi içinde kayar. */
+@media (min-width:1001px){
+  #yakin{--ysh:clamp(340px,calc(100vh - 300px),640px);--ysh:clamp(340px,calc(100svh - 300px),640px);padding-top:clamp(48px,6vw,80px);scroll-margin-top:60px}
+  #yakin .head{margin-bottom:18px}
+  #yakin .head h2{font-size:clamp(2rem,1.2rem + 1.6vw,2.9rem)}
+  #yakin .head p{margin-top:6px;font-size:1.05rem}
+  .ywrap{gap:14px}
+  .ybar{padding:12px 16px;gap:14px}
+  .ybar .inp{height:2.9rem}
+  .ynums div{padding:8px 12px}
+  .ynums b{font-size:clamp(1.4rem,1rem + 1vw,1.9rem)}
+  .ymap .stage{aspect-ratio:auto;height:var(--ysh);min-height:0}
+  .ymap .cap{margin-top:6px;font-size:.88rem}
+  .ylc{height:var(--ysh);display:flex;flex-direction:column;padding:14px 14px 10px}
+  .ylc .yh{margin:0 4px 8px}
+  .ylist{overflow:auto;min-height:0;scrollbar-width:thin;align-content:start}
+  .ylist button{padding:8px 12px}
+}
+
+/* "Ne okumak istersin?" bölümü tek ekrana sığsın (merve, 1 Ara): başlık ve daireler küçük, kutudaki harita
+   ekran boyuna göre, düğmeler tek sırada; kutuda kaydırma çubuğu çıkmasın. */
+@media (min-width:981px){
+  #bolumler{padding-top:clamp(40px,5vw,64px);scroll-margin-top:60px;display:grid;column-gap:24px;align-items:start;
+    grid-template-columns:minmax(0,1fr) minmax(0,640px) minmax(0,580px) minmax(0,1fr);grid-template-areas:". h h ." ". a p ." ". i p .";grid-template-rows:auto auto 1fr}
+  #bolumler>.head{grid-area:h}
+  #bolumler>.bara-yer{grid-area:a;max-width:none;width:100%;margin:0 0 12px}
+  #bolumler>.bwrap{display:contents}
+  #bolumler .icons{grid-area:i}
+  #bolumler .bpanel{grid-area:p}
+  #bolumler .head{margin-bottom:14px}
+  #bolumler .head h2{font-size:clamp(2rem,1.2rem + 1.6vw,2.9rem)}
+  #bolumler .head p{margin-top:6px;font-size:1.05rem}
+  .icons{gap:4px 10px}
+  .ic{gap:5px;padding:4px;font-size:.95rem}
+  .ic .disc{width:clamp(64px,5.6vw,92px)}
+  .bpanel{top:80px;padding:18px 22px}
+  .bp-nums{margin:8px 0 2px}
+  .bp-map .stage{aspect-ratio:auto;height:clamp(130px,calc(100vh - 600px),270px);height:clamp(130px,calc(100svh - 600px),270px);min-height:0}
+  .range{margin:10px 0 12px}
+  .bp-acts{flex-wrap:nowrap}
+  .bp-acts .btn{padding:8px 12px;font-size:.88rem}
 }

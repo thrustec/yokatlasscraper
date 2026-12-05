@@ -8,7 +8,16 @@ export interface HaritaVerisi {
   home?: number;
   arcs?: boolean;
 }
+export interface HaritaOdagi {
+  p: number;
+  name: string;
+  center: [number, number];
+  r?: number;
+  pins: { id: number; lat: number; lon: number; name: string; short: string; v: boolean; km: number | null; n: number }[];
+}
 export interface Harita {
+  focus(info: HaritaOdagi): void;
+  readonly focused: number | null;
   setData(d: HaritaVerisi): void;
   retheme(): void;
   unfocus(): void;

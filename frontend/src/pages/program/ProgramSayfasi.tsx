@@ -1,19 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { NET_ALANLARI, programDetayiGetir, programlariGetir, programNetleriGetir, tumYillariGetir } from '../../api/katalog';
 import { dolmadiSerisi, eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { SayfaBulunamadi, SayfaHatasi, SayfaYukleniyor } from '../../components/Durum';
 import { Ikon } from '../../components/Ikon';
+import { BenzerProgramlar, IcgoruKarti } from '../../components/IcgoruKarti';
 import { Kilitli } from '../../components/Kilitli';
 import { Kutucuk } from '../../components/Kutucuk';
 import { SiteBasligi } from '../../components/SiteBasligi';
 import { PT_ADI } from '../../data/sabitler';
 import type { ProgramDetay } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { puanYaz, sayi, t, YEREL } from '../../i18n';
-import { bolumSlug } from '../../lib/bolumler';
-import { degisimOrani, doluSayilar, dolulukOrani, siraFarki } from '../../lib/sira';
+import { puanYaz, sayi, t, YEREL, isim } from '../../i18n';
+import { bolumSlug, dilEtiketi, programEkleri } from '../../lib/bolumler';
+import { degisimOrani, doluSayilar, dolulukOrani, siraFarki, siraYokNedeni } from '../../lib/sira';
 import { kaynakYazisi } from '../../lib/kaynak';
+
+const SehirHaritasi = lazy(() => import('../../components/SehirHaritasi'));
 
 /**
  * /program/:id — bir programın sayfası. Ham veri (dört yılın taban sırası, kontenjanı, yerleşeni) herkese açık;
@@ -24,7 +27,7 @@ export function ProgramSayfasi() {
   const { veri, hata, yukleniyor } = useVeri(() => programDetayiGetir(id), [id]);
 
   useEffect(() => {
-    if (veri) document.title = `${t(veri.ad)} · ${veri.universiteKisa} · ÜniRota`;
+    if (veri) document.title = `${isim(veri.ad)} · ${veri.universiteKisa} · ÜniRota`;
     return () => {
       document.title = 'ÜniRota';
     };
@@ -41,6 +44,7 @@ export function ProgramSayfasi() {
 }
 
 function ProgramIcerik({ p }: { p: ProgramDetay }) {
+  const [haritaAcik, setHaritaAcik] = useState(false);
   const ilk = p.yillar[0];
   const son = p.yillar[p.yillar.length - 1];
   // İlk ya da son yıl dolmadıysa taban sıra yok; değişim hesaplanamaz ("%0, pek değişmedi" demeyelim).
@@ -61,11 +65,11 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
             <p className="ust-yazi">
               <Link to={`/universite/${p.universiteId}`}>{p.universiteAd}</Link> · {p.ilAd}
             </p>
-            <h1>{t(p.ad)}</h1>
+            <h1>{isim(p.ad)}</h1>
             <ul className="rozetler" aria-label={t('Programın özellikleri')}>
               <li className={p.tur === 'Vakıf' ? 'v' : ''}>{t(p.tur)}</li>
               <li>
-                {t(PT_ADI[p.puanTuru])} ({p.puanTuru})
+                {PT_ADI[p.puanTuru]}
               </li>
               <li>{t(p.ogretimDili)}</li>
               {p.burs && <li>{t(p.burs)}</li>}
@@ -88,12 +92,12 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
             etiket={t('taban sırada 4 yıllık değişim')}
             not={
               degisimHam === null
-                ? t('Kontenjanın dolmadığı yıl olduğu için hesaplanamadı.')
+                ? t('Taban sırası olmayan yıl olduğu için hesaplanamadı.')
                 : yon === 'zor'
-                  ? t('Girmesi zorlaştı.')
+                  ? t('Girmesi zorlaştı: {a} → {b}', { a: sayi(ilk?.tabanSira), b: sayi(son?.tabanSira) })
                   : yon === 'kolay'
-                    ? t('Girmesi kolaylaştı.')
-                    : t('Pek değişmedi.')
+                    ? t('Girmesi kolaylaştı: {a} → {b}', { a: sayi(ilk?.tabanSira), b: sayi(son?.tabanSira) })
+                    : t('Pek değişmedi: {a} → {b}', { a: sayi(ilk?.tabanSira), b: sayi(son?.tabanSira) })
             }
           />
         </section>
@@ -112,7 +116,10 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
                       <b>{x.universiteAd}</b>
                       <small>
                         {t(x.tur)} · {x.ilAd}
+                        {x.puanTuru === 'TYT' ? ` · ${t('2 yıllık önlisans')}` : ''}
                         {x.burs ? ` · ${t(x.burs)}` : ''}
+                        {(() => { const d = dilEtiketi(x.ogretimDili, x.universiteId === p.universiteId, t); return d ? ` · ${d}` : ''; })()}
+                        {programEkleri(x.ad).map((e) => ` · ${t(e)}`).join('')}
                       </small>
                     </span>
                     <span className={`num liste-sayi${x.tabanSira !== null && p.tabanSira !== null && x.tabanSira < p.tabanSira ? ' daha-zor' : ''}`}>
@@ -124,7 +131,7 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
               {p.digerleri.length === 0 && <li className="liste-bos">{t('Bu bölüm başka bir okulda yok.')}</li>}
             </ul>
             <Link className="bl-bag" to={`/bolum/${bolumSlug(p.bolum)}`}>
-              {t('{b} bölümünün bütün okulları', { b: t(p.bolum) })} <span aria-hidden="true">→</span>
+              {t('{b} bölümünün bütün okulları', { b: isim(p.bolum) })} <span aria-hidden="true">→</span>
             </Link>
           </section>
         </div>
@@ -173,7 +180,9 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
         <NetKarti id={p.id} />
 
         <Kilitli baslik={t('Bu programı nasıl okumalı?')} aciklama={t('Programı Türkiye’deki aynı bölümlerle karşılaştıran yorumumuz giriş yapınca açılır.')}>
+          <IcgoruKarti p={p} />
           <ProgramYorumu p={p} />
+          <BenzerProgramlar p={p} />
         </Kilitli>
 
         <div className="eylemler">
@@ -183,10 +192,24 @@ function ProgramIcerik({ p }: { p: ProgramDetay }) {
           <Link className="btn alt" to={`/bolum/${bolumSlug(p.bolum)}`}>
             <Ikon ad="kitap" /> {t('Bölüm sayfası')}
           </Link>
-          <Link className="btn alt" to={`/#il-${p.il}`}>
-            <Ikon ad="harita" /> {t('{il} haritası', { il: p.ilAd })}
-          </Link>
+          <button type="button" className="btn alt" aria-expanded={haritaAcik} aria-controls="sehir-harita" onClick={() => setHaritaAcik((x) => !x)}>
+            <Ikon ad="harita" /> {haritaAcik ? t('Haritayı kapat') : t('{il} haritası', { il: p.ilAd })}
+          </button>
         </div>
+        {haritaAcik && (
+          <section className="kart" id="sehir-harita" aria-labelledby="sh-baslik">
+            <div className="kart-bas">
+              <h2 id="sh-baslik">{t('{il} haritası', { il: p.ilAd })}</h2>
+              <Link className="btn alt" to={`/#il-${p.il}`}>
+                <Ikon ad="harita" /> {t('Tüm haritayı ayrıntılı incele')}
+              </Link>
+            </div>
+            <p className="kart-alt">{t('Şehirdeki üniversiteler. Bir iğneye basınca üniversitenin sayfası açılır.')}</p>
+            <Suspense fallback={<div className="iskelet" style={{ height: 320 }} />}>
+              <SehirHaritasi plaka={p.il} />
+            </Suspense>
+          </section>
+        )}
         <p className="kaynak">{kaynakYazisi('YÖK Atlas')}</p>
       </main>
     </>
@@ -246,7 +269,7 @@ function PuanGrafigi({ p }: { p: ProgramDetay }) {
         ...eksenStili(r),
         axisLabel: {
           ...eksenStili(r).axisLabel,
-          formatter: (v: string, i: number) => (p.yillar[i]?.tabanPuan ? v : `${v}\n{d|${t('dolmadı')}}`),
+          formatter: (v: string, i: number) => (p.yillar[i]?.tabanPuan ? v : `${v}\n{d|${siraYokNedeni(p.yillar[i]) === 'aciklanmadi' ? t('puan yok') : t('dolmadı')}}`),
           rich: {
             d: {
               color: r.muted,
@@ -347,6 +370,8 @@ function TabanGrafigi({ p }: { p: ProgramDetay }) {
           p.yillar.map((y) => y.tabanSira),
           Math.max(1, ...doluSayilar(p.yillar.map((y) => y.tabanSira))) * 0.12,
           56,
+          true,
+          p.yillar,
         ),
       ],
     };
@@ -456,7 +481,9 @@ function ProgramYorumu({ p }: { p: ProgramDetay }) {
       orta: sayi(k.siraOrta),
       yorum:
         p.tabanSira === null
-          ? t('Bu yıl kontenjan dolmadı, taban sıra yok.')
+          ? siraYokNedeni(p.yillar[p.yillar.length - 1]) === 'aciklanmadi'
+            ? t('Bu yıl taban sıra açıklanmadı.')
+            : t('Bu yıl kontenjan dolmadı, taban sıra yok.')
           : k.okulSayisi > 1
             ? t('Aynı bölüm {n} okulda var; bu program en zor {s}. sırada.', {
                 n: k.okulSayisi,
@@ -471,7 +498,7 @@ function ProgramYorumu({ p }: { p: ProgramDetay }) {
       orta: yuzde(k.degisimOrta),
       yorum:
         degisimHam === null
-          ? t('Kontenjanın dolmadığı yıl olduğu için hesaplanamadı.')
+          ? t('Taban sırası olmayan yıl olduğu için hesaplanamadı.')
           : degisim < k.degisimOrta - 0.03
             ? t('Taban sırası Türkiye genelinden hızlı küçülüyor: talep daha çok artıyor.')
             : degisim > k.degisimOrta + 0.03
@@ -521,7 +548,7 @@ function ProgramYorumu({ p }: { p: ProgramDetay }) {
 
 function ortanca(l: number[]): number {
   if (!l.length) return 0;
-  const s = [...l].sort((a, b) => a - b);
+  const s = [...l].sort((a, c) => a - c);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }

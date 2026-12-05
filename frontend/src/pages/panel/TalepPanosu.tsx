@@ -5,7 +5,7 @@ import { SayfaHatasi } from '../../components/Durum';
 import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/Grafik';
 import { Kutucuk } from '../../components/Kutucuk';
 import type { ProgramOzet } from '../../data/tipler';
-import { sayi, t } from '../../i18n';
+import { sayi, t, isim } from '../../i18n';
 import { IlSecici, isaretliYuzde, PanoBasligi, PanoIskeleti, PuanTuruSecici, suz, TurSecici, usePanoVerisi, useSuzgecler, yuzde } from './ortak';
 import { kaynakYazisi } from '../../lib/kaynak';
 
@@ -225,7 +225,7 @@ function BosListesi({ satirlar }: { satirlar: Doluluk[] }) {
       {satirlar.map((d) => (
         <li key={d.p.id}>
           <Link className="dl-ad" to={`/program/${d.p.id}`}>
-            {t(d.p.ad)}
+            {isim(d.p.ad)}
             <small>
               {d.p.universiteKisa} · {d.p.ilAd}
             </small>
@@ -250,7 +250,7 @@ function SurekliBosListesi({ satirlar, toplam }: { satirlar: SurekliBos[]; topla
         {satirlar.map((d) => (
           <li key={d.p.id}>
             <Link className="dl-ad" to={`/program/${d.p.id}`}>
-              {t(d.p.ad)}
+              {isim(d.p.ad)}
               <small>
                 {d.p.universiteKisa} · {d.p.ilAd}
               </small>

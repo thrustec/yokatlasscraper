@@ -2,7 +2,7 @@
  * Giriş / oturum istekleri.
  *
  * Bugün backend'de hazır olan: POST /api/auth/login  -> 200 {id, username} | 401 | 422 | 503
- * Emre'den beklenenler (EMRE_DEVIR_NOTU.md):
+ * Emre'den beklenenler (Emre için yazılan backend notu):
  *   - login başarılı olunca HttpOnly oturum çerezi kurması
  *   - GET  /api/auth/me     -> 200 {id, username} | 401
  *   - POST /api/auth/logout -> 204

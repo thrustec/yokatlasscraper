@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { bolumleriGetir } from '../api/katalog';
 import { useVeri } from '../data/useVeri';
-import { DIL, sayi, t } from '../i18n';
+import { DIL, sayi, t, isim } from '../i18n';
 import { SecimKutusu, type Secenek } from './SecimKutusu';
 
 /**
@@ -16,7 +16,7 @@ export function BolumArama() {
   const secenekler: Secenek[] = useMemo(
     () =>
       (veri ?? [])
-        .map((b) => ({ deger: b.slug, ad: t(b.ad), ek: t('{n} okul', { n: sayi(b.universiteSayisi) }) }))
+        .map((b) => ({ deger: b.slug, ad: isim(b.ad), ek: t('{n} okul', { n: sayi(b.universiteSayisi) }) }))
         .sort((a, b) => a.ad.localeCompare(b.ad, DIL === 'en' ? 'en' : 'tr')),
     [veri],
   );
@@ -36,7 +36,12 @@ export function BolumArama() {
           <path d="M15.5 15.5L21 21" />
         </svg>
       </span>
-      <SecimKutusu id="ana-bolum-ara" secenekler={secenekler} deger={secili} onSec={setSecili} yerTutucu={t('Bölüm ara: Hukuk, Psikoloji, Mimarlık…')} />
+      <SecimKutusu id="ana-bolum-ara" secenekler={secenekler} deger={secili} onSec={(slug) => {
+          setSecili(slug);
+          // Sağdaki bölüm paneli seçilen bölümü göstersin (eski ana sayfa kodu bu olayı dinler).
+          const b = (veri ?? []).find((x) => x.slug === slug);
+          if (b) dispatchEvent(new CustomEvent('unirota:bolum', { detail: { ad: b.ad, slug: b.slug } }));
+        }} yerTutucu={t('Bölüm ara: Hukuk, Psikoloji, Mimarlık…')} />
       <button className="btn pri" type="submit">
         {secili ? t('Bölüm hakkında ayrıntılı bilgi') : t('Bütün bölümler')} <span aria-hidden="true">→</span>
       </button>

@@ -3,11 +3,14 @@ import { useOturum } from '../../auth/OturumContext';
 import { Ikon } from '../../components/Ikon';
 import { SiteBasligi } from '../../components/SiteBasligi';
 import { t } from '../../i18n';
+import { BolumTrendPanosu } from './BolumTrendPanosu';
+import { UniversiteKarnesi } from './UniversiteKarnesi';
+import { FirsatBulucu } from './FirsatBulucu';
 import { GenelBakis } from './GenelBakis';
 import { IlPanosu } from './IlPanosu';
 import { PANOLAR } from './panolar';
+import { IstihdamPanosu } from './IstihdamPanosu';
 import { TalepPanosu } from './TalepPanosu';
-import { TrendPanosu } from './TrendPanosu';
 
 /** /panel/* — giriş yapan kullanıcının analiz paneli. Menü solda, seçili pano sağda. */
 export function PanelSayfasi() {
@@ -53,8 +56,11 @@ export function PanelSayfasi() {
         <section className="panel-icerik" aria-labelledby="pano-baslik">
           <Routes>
             <Route index element={<GenelBakis />} />
-            <Route path="trend" element={<TrendPanosu />} />
             <Route path="talep" element={<TalepPanosu />} />
+            <Route path="bolum-trend" element={<BolumTrendPanosu />} />
+            <Route path="universite-karnesi" element={<UniversiteKarnesi />} />
+            <Route path="firsat" element={<FirsatBulucu />} />
+            <Route path="istihdam" element={<IstihdamPanosu />} />
             <Route path="universite-karsilastir" element={<KarsilastirYonlendir yol="/karsilastir" />} />
             <Route path="karsilastir" element={<KarsilastirYonlendir yol="/karsilastir/programlar" />} />
             <Route path="burs" element={<KarsilastirYonlendir yol="/karsilastir/burs" />} />

@@ -5,6 +5,7 @@ Usage: python -m scraper.data_api.cli --help
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import subprocess
 import sys
 
 from .client import RawWriteClient, RejectedWrite, UncertainWrite, encode_json
-from .collect import collect_json, crawl_openalex
+from .collect import collect_json, collect_openalex_counts, crawl_openalex
 from .ledger import Ledger, ReconciliationRequired
 from .publish import prepare_yokatlas, publish_capture, publish_report, publish_yokatlas
 
@@ -29,6 +30,7 @@ def parse_args(argv=None):
     yok.add_argument('--verify-only', action='store_true')
     yok_live = commands.add_parser('yokatlas-live', help='Mevcut YÖK botunu sadece arşiv için çalıştır, sonra RAW API’ye aktar')
     yok_live.add_argument('--root', type=Path, default=Path('outputs/yokatlas_bot'))
+    yok_live.add_argument('--year', type=int, help='Çekilecek veri yılı')
     yok_live.add_argument('--max-requests', type=int, default=5000)
     yok_live.add_argument('--page-size', type=int, default=20)
     yok_live.add_argument('--delay', type=float, default=2)
@@ -59,12 +61,22 @@ def parse_args(argv=None):
     oa.add_argument('--delay', type=float, default=1.0)
     oa.add_argument('--root', type=Path, default=Path('outputs/source_json'))
     oa.add_argument('--archive-only', action='store_true')
+    counts = commands.add_parser('openalex-counts', help='Üniversite ve il için yıllık tekil yayın adedi al')
+    counts.add_argument('--scope', type=Path, required=True,
+                        help='Onaylı eşleme CSV’si (university_id, il_plaka, openalex_id). '
+                             'Eşleşmeyen hedeflere boş openalex_id, çoklu onaylı eşlemeye ID başına satır.')
+    counts.add_argument('--output-dir', type=Path, required=True,
+                        help='Yeni yerel dizin. counts.json ve OpenAlex sayım makbuzları burada saklanır.')
+    counts.add_argument('--from-year', type=int, default=2023)
+    counts.add_argument('--to-year', type=int, default=2026)
+    counts.add_argument('--as-of', type=date.fromisoformat, required=True,
+                        help='Son dahil edilen yayın tarihi (YYYY-MM-DD)')
     stats = commands.add_parser('status', help='Checkpoint durum sayılarını göster')
     stats.add_argument('--operation-id', help='Belirli işlemin kimliği')
     recon = commands.add_parser('reconcile', help='Yalnız DB tarafından doğrulanmış bir işlemi uzlaştır')
     recon.add_argument('--operation-id', required=True)
     recon.add_argument('--verified-by-db', action='store_true', required=True,
-                       help='Celal’in bağımsız DB doğrulaması tamamlandı')
+                       help='Bağımsız veritabanı doğrulaması tamamlandı')
     decisions = recon.add_mutually_exclusive_group(required=True)
     decisions.add_argument('--committed-key', help='DB’de doğrulanmış PK JSON nesnesi')
     decisions.add_argument('--not-committed', action='store_true')
@@ -89,24 +101,31 @@ def read_env_values(path: Path):
     return data
 
 
-def run_yokatlas_collector(root: Path, *, max_requests: int, page_size: int, delay: float):
+def run_yokatlas_collector(root: Path, *, max_requests: int, page_size: int, delay: float, year=None):
     """Delegates acquisition to the existing bot; never invokes its direct DB loader."""
     if type(max_requests) is not int or max_requests < 1 or not 1 <= page_size <= 100 or delay < 1:
         raise ValueError('Invalid YÖK request budget, page size or delay')
     command = [sys.executable, '-m', 'scraper.bot', 'run', '--archive-only',
                '--root', str(root), '--max-requests', str(max_requests),
                '--page-size', str(page_size), '--delay', str(delay)]
+    if year is not None:
+        from scraper.bot import archive_root
+
+        selected_root = archive_root(root, year)
+        command.extend(['--year', str(year)])
+    else:
+        selected_root = root
     result = subprocess.run(command, check=False)
     if result.returncode != 0:
         raise ValueError(f'YÖK collection has not finished (exit={result.returncode}); continue with the same --root')
-    state = json.loads((root / 'state.json').read_text(encoding='utf-8'))
+    state = json.loads((selected_root / 'state.json').read_text(encoding='utf-8'))
     name = state.get('last_snapshot')
     if not isinstance(name, str) or Path(name).name != name or name in ('', '.', '..'):
         raise ValueError('YÖK collector did not produce a valid completed snapshot')
-    return root / 'snapshots' / name
+    return selected_root / 'snapshots' / name
 
 
-def run_report_collector(source: str, report_id: str, offline: bool):
+def run_report_collector(source: str, report_id: str, offline: bool, *, monitor=None, existing_report=None):
     """Delegates parsing to existing verified PDF parsers; prevents DB import."""
     from scraper import report_bot
     from scraper.report_parsers import PARSER_VERSION, REPORTS
@@ -114,7 +133,7 @@ def run_report_collector(source: str, report_id: str, offline: bool):
     if report_id not in (*valid, 'tum'):
         raise ValueError('Report selection is not defined for this source')
     results = report_bot.run(source, {'rapor': report_id, 'cevrimdisi': offline,
-                                      'sadece_arsiv': True})
+                                      'sadece_arsiv': True}, monitor, existing_report=existing_report)
     root = report_bot.local_path(f'outputs/{source}_bot')
     archives = []
     for item in results:
@@ -132,7 +151,7 @@ def main(argv=None):
     try:
         if args.command == 'yokatlas-live':
             snapshot = run_yokatlas_collector(args.root.resolve(), max_requests=args.max_requests,
-                                              page_size=args.page_size, delay=args.delay)
+                                              page_size=args.page_size, delay=args.delay, year=args.year)
             if args.archive_only:
                 print(encode_json({'snapshot': str(snapshot), 'status': 'archived_only'}))
                 return 0
@@ -147,6 +166,17 @@ def main(argv=None):
                 raise ValueError('Kaynak erişim token ortam değişkeni tanımsız')
             archive = collect_json(args.source, args.url, args.root, auth_token=token)
             print(encode_json({'archive': str(archive), 'status': 'archived_only'}))
+            return 0
+        if args.command == 'openalex-counts':
+            if args.output_dir.exists():
+                raise ValueError('Sayım için yeni bir çıktı dizini seçin')
+            result = collect_openalex_counts(args.scope, args.output_dir, from_year=args.from_year,
+                                             to_year=args.to_year, as_of=args.as_of,
+                                             api_key=os.environ.get('OPENALEX_API_KEY') or None)
+            print(encode_json({'output': str(args.output_dir / 'counts.json'),
+                               'query_count': result['query_count'],
+                               'university_year_rows': len(result['university_year_counts']),
+                               'province_year_rows': len(result['province_year_counts'])}))
             return 0
         if args.command == 'openalex-crawl':
             api_key = os.environ.get('OPENALEX_API_KEY')
@@ -204,9 +234,9 @@ def main(argv=None):
             client = RawWriteClient(base_url=base, api_key=key)
             try:
                 if args.command == 'yokatlas':
-                    result = publish_yokatlas(args.snapshot, ledger, client)
+                    result = publish_yokatlas(args.snapshot, client)
                 elif args.command == 'yokatlas-live':
-                    result = publish_yokatlas(snapshot, ledger, client)
+                    result = publish_yokatlas(snapshot, client)
                 elif args.command == 'report':
                     result = publish_report(args.archive, ledger, client)
                 elif args.command == 'report-live':

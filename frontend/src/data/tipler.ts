@@ -1,5 +1,5 @@
 /** Sayfaların kullandığı veri tipleri. Örnek veri de gerçek API de bu biçime çevrilir. */
-export type PuanTuru = 'SAY' | 'EA' | 'SÖZ' | 'DİL';
+export type PuanTuru = 'SAY' | 'EA' | 'SÖZ' | 'DİL' | 'TYT';
 export type UniTuru = 'Devlet' | 'Vakıf';
 /** YÖK Atlas'taki öğretim dili: 'Türkçe', 'İngilizce', 'Almanca', 'Fransızca', 'Arapça' ... (liste veriden gelir). */
 export type OgretimDili = string;

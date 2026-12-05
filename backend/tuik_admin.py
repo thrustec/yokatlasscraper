@@ -15,6 +15,7 @@ from backend.tuik_jobs import BOT_ID, TuikError, create_run, get_run, list_datas
 
 
 ROOT = Path(__file__).resolve().parents[1]
+TUIK_STATIC_DIR = Path(__file__).resolve().parent / "static" / "tuik"
 CONFIG = dotenv_values(ROOT / ".env")
 router = APIRouter()
 ops_key_header = APIKeyHeader(name="X-API-Key", scheme_name="BotOpsKey", auto_error=False)
@@ -51,7 +52,7 @@ def tuik_admin_redirect() -> RedirectResponse:
 
 @router.get("/admin/tuik/", include_in_schema=False)
 def tuik_admin_page() -> FileResponse:
-    return FileResponse(ROOT / "frontend" / "tuik" / "index.html")
+    return FileResponse(TUIK_STATIC_DIR / "index.html")
 
 
 @router.get("/ops/v1/bots", tags=["Bot yönetimi"], dependencies=[Depends(require_ops_key)])

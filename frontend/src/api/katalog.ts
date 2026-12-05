@@ -29,7 +29,7 @@ export const TABLOLAR = {
   ilProfili: { ad: 'site_il_profili_v1', sira: 'il_plaka' },
   /** TÜİK mezun istihdamı, bölüm × yıl (bkz. devir notu) */
   bolumIstihdam: { ad: 'site_bolum_istihdam_v1', sira: 'bolum_adi' },
-  // Yerleşenlerin ortalama netleri (Celal'in yok069 verisi; db/site_program_netleri.sql)
+  // Yerleşenlerin ortalama netleri (db/site_program_netleri.sql)
   programNetleri: { ad: 'site_program_netleri_v1', sira: 'yil' },
 } as const;
 
@@ -201,9 +201,20 @@ function universiteSatiri(r: Record<string, unknown>): UniversiteOzet {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Satırlardan programlara çevirme bir kez yapılır: 20 bin programı her çağrıda yeniden çevirmek (bölüm adı, grup,
+ * ek kuralları) sayfayı saniyelerce dondurur. Sayfalar bu işlevi birçok kez çağırır (örn. il profili her
+ * üniversite için bir kez), o yüzden sonuç, kaynak tablonun önbelleğiyle birlikte saklanır.
+ */
+let programOnbellek: { kaynak: Promise<Record<string, unknown>[]>; sonuc: ProgramOzet[] } | null = null;
 export async function programlariGetir(): Promise<ProgramOzet[]> {
   if (ORNEK_MOD) return ornek.tumProgramlar();
-  return (await tumTablo(TABLOLAR.programlar.ad, TABLOLAR.programlar.sira)).filter(sitedeGosterilir).map(programSatiri);
+  const kaynak = tumTablo(TABLOLAR.programlar.ad, TABLOLAR.programlar.sira);
+  const satirlar = await kaynak;
+  if (programOnbellek && programOnbellek.kaynak === kaynak) return programOnbellek.sonuc;
+  const sonuc = satirlar.filter(sitedeGosterilir).map(programSatiri);
+  programOnbellek = { kaynak, sonuc };
+  return sonuc;
 }
 
 export async function universiteleriGetir(): Promise<UniversiteOzet[]> {
@@ -314,7 +325,11 @@ export async function ilProfilleriGetir(): Promise<IlProfili[]> {
   const [ps, us] = await Promise.all([programlariGetir(), universiteleriGetir()]);
   // Dış veri (TÜİK, SEGE, EVDS, OpenAlex) analytics.site_il_profili_v1'den. Tablo okunamazsa o kolonlar
   // örnek (ornek: true), il başına üniversite / program / kontenjan sayıları yine gerçek veriden.
-  const satirlar = DOSYA_MOD ? null : await tumTablo(TABLOLAR.ilProfili.ad, TABLOLAR.ilProfili.sira).catch(() => null);
+  // Geçici bir hata (ör. API'nin yoğun anı) ana sayfayı baştan örnek veriye düşürmesin: bir kez daha denenir.
+  const ilOku = () => tumTablo(TABLOLAR.ilProfili.ad, TABLOLAR.ilProfili.sira);
+  const satirlar = DOSYA_MOD ? null : await ilOku().catch(() => ilOku().catch(() => null));
+  // Gerçek API'de il profili okunamazsa örnek sayı UYDURULMAZ (merve, 2 Ara): hata verilir, sayfa "veri yok" gösterir.
+  if (!satirlar && !DOSYA_MOD) throw new Error('il profili okunamadı');
   if (!satirlar) {
     return ornek.ilProfilleri().map((il) => {
       const ilinkiler = ps.filter((x) => x.il === il.plaka);
@@ -389,6 +404,31 @@ export async function bolumIstihdamGetir(ad: string): Promise<BolumIstihdam | nu
   } catch {
     return null;
   }
+}
+
+/**
+ * Bütün bölümlerin mezun istihdamı (TÜİK): bölüm adı → yıllar. "Mezunlar iş buluyor mu?" analizi kullanır.
+ * Örnek modda her bölüm için uydurma değer üretilir.
+ */
+export async function tumIstihdamGetir(): Promise<Map<string, BolumIstihdam>> {
+  const m = new Map<string, BolumIstihdam>();
+  if (ORNEK_MOD || DOSYA_MOD || !ISTIHDAM_TABLOSU_VAR) {
+    for (const b of bolumOzetleri(await programlariGetir())) m.set(b.ad, ornek.bolumIstihdami(b.ad, bolumGrubu(b.ad)));
+    return m;
+  }
+  const gruplar = new Map<string, Record<string, unknown>[]>();
+  for (const r of await tumTablo(TABLOLAR.bolumIstihdam.ad, TABLOLAR.bolumIstihdam.sira)) {
+    const ad = String(r.bolum_adi);
+    gruplar.set(ad, [...(gruplar.get(ad) ?? []), r]);
+  }
+  gruplar.forEach((satirlar, ad) => {
+    satirlar.sort((a, b) => Number(a.yil) - Number(b.yil));
+    m.set(ad, {
+      yillar: satirlar.map((r) => ({ yil: Number(r.yil), oran: Number(r.istihdam_orani) })),
+      ilkIsAy: sayiAl(satirlar[satirlar.length - 1].ilk_is_suresi_ay),
+    });
+  });
+  return m;
 }
 
 /** /bolum/:slug sayfasının verisi. Bölüm yoksa null. */

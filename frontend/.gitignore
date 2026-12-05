@@ -5,3 +5,8 @@ dist
 
 # Veritabanının anlık kopyası (dosya modu, yalnız yerel deneme). Site canlı veriyi API'den okur.
 public/veri/
+
+# Tarayıcı testlerinin yerel çıktıları
+/test-results/
+/playwright-report/
+/tarayici.xml

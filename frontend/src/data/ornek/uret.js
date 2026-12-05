@@ -5,6 +5,7 @@
  * Üniversite konumları ve il merkezleri yaklaşıktır; programlar, taban sıraları, kontenjanlar üretilmiştir.
  */
 import GEO from '../geo/iller.json';
+import { programEkleri } from '../../lib/bolumler';
 
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const toRad=d=>d*Math.PI/180;
@@ -116,7 +117,9 @@ function gercekVeriyiYerlestir(ps,us,yillar,iller){
     const yer=son?son.yerlesen:0,bos=Math.max(0,x.kontenjan-yer);
     il[x.il].kont+=x.kontenjan;il[x.il].bos+=bos;il[x.il].prog++;u.kont+=x.kontenjan;u.prog++;u.bos+=bos;u.bolum.add(x.bolum);toplam++;
     if(bos>0)bosl.push([x.bolum,u.name,bos]);
-    if(x.tabanSira!=null)PROGS.push({id:PROGS.length,rid:x.id,p:x.il,u:u.id,n:x.bolum,t:x.puanTuru,v:u.v,tb:x.tabanSira,k:x.kontenjan,y:yer,f:x.ucret})});
+    if(x.tabanSira!=null)PROGS.push({id:PROGS.length,rid:x.id,p:x.il,u:u.id,n:x.bolum,t:x.puanTuru,v:u.v,tb:x.tabanSira,k:x.kontenjan,y:yer,f:x.ucret,
+      // aynı okulda aynı bölümün ikizlerini ayırmak için: burs, öğretim dili, kontenjan türü (M.T.O.K., KKTC...)
+      ek:[x.puanTuru==='TYT'?'2 yıllık önlisans':null,x.burs,x.ogretimDili&&x.ogretimDili!=='Türkçe'?x.ogretimDili:null,...programEkleri(x.ad)].filter(Boolean)})});
   if(sonYil)KAYNAK.sonYil=sonYil;
   KAYNAK.bosToplam=bosl.reduce((a,x)=>a+x[2],0);
   KAYNAK.bosEnCok=bosl.sort((a,b)=>b[2]-a[2]).slice(0,5);

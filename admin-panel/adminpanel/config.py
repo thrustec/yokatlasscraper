@@ -38,3 +38,8 @@ SMTP_SSL = os.environ.get("ADMIN_SMTP_SSL", "0") == "1"
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 SQL_DIR = Path(__file__).resolve().parent / "sql"
+
+# Site kullanıcıları (auth.users) için ekip API'si. Boşsa "Site kullanıcıları" sayfası deneme modunda çalışır.
+ATLAS_API_URL = os.environ.get("ATLAS_API_URL", "").strip()
+AUTH_ADMIN_API_KEY = os.environ.get("AUTH_ADMIN_API_KEY", "")
+ATLAS_API_TIMEOUT = _int("ATLAS_API_TIMEOUT", 10)

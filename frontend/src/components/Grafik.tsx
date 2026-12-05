@@ -5,7 +5,9 @@
  */
 import type { ECharts, EChartsCoreOption } from 'echarts/core';
 import { useEffect, useRef, useState } from 'react';
+import type { YilVerisi } from '../data/tipler';
 import { t } from '../i18n';
+import { siraYokNedeni } from '../lib/sira';
 
 export interface Renkler {
   ink: string;
@@ -65,7 +67,8 @@ export function useRenkler(): Renkler {
  * Program o yıl açıktı ama kontenjanı dolmadığı için YÖK Atlas taban sıra vermiyor; boş yer "kapalıydı" gibi okunmasın.
  * Ana seriyle aynı yere düşsün diye ana seride de barGap: '-100%' olmalı.
  */
-export function dolmadiSerisi(r: Renkler, degerler: (number | null | undefined)[], boy: number, barMaxWidth: number, yazili = true) {
+export function dolmadiSerisi(r: Renkler, degerler: (number | null | undefined)[], boy: number, barMaxWidth: number, yazili = true, yillar?: YilVerisi[]) {
+  const metin = (i: number) => (siraYokNedeni(yillar?.[i]) === 'aciklanmadi' ? t('sıra yok') : t('dolmadı'));
   return {
     name: t('Dolmadı'),
     type: 'bar',
@@ -87,9 +90,9 @@ export function dolmadiSerisi(r: Renkler, degerler: (number | null | undefined)[
       color: r.muted,
       fontSize: 11,
       fontWeight: 700,
-      formatter: () => t('dolmadı'),
+      formatter: (o: { dataIndex: number }) => metin(o.dataIndex),
     },
-    tooltip: { valueFormatter: () => t('kontenjan dolmadı, taban sıra yok') },
+    tooltip: { valueFormatter: () => t('taban sıra yok (kontenjan dolmadı ya da sıra açıklanmadı)') },
   };
 }
 
@@ -119,11 +122,13 @@ export const eksenStili = (r: Renkler) => ({
   splitLine: { lineStyle: { color: r.line, opacity: 0.6 } },
 });
 
-export function Grafik({ ayarlar, yukseklik = 260, etiket }: { ayarlar: EChartsCoreOption; yukseklik?: number; etiket: string }) {
+export function Grafik({ ayarlar, yukseklik = 260, etiket, tikla }: { ayarlar: EChartsCoreOption; yukseklik?: number; etiket: string; tikla?: (p: unknown) => void }) {
   const kutu = useRef<HTMLDivElement>(null);
   const grafik = useRef<ECharts | null>(null);
   const sonAyarlar = useRef(ayarlar);
   sonAyarlar.current = ayarlar;
+  const sonTikla = useRef(tikla);
+  sonTikla.current = tikla;
 
   useEffect(() => {
     let bitti = false;
@@ -133,6 +138,7 @@ export function Grafik({ ayarlar, yukseklik = 260, etiket }: { ayarlar: EChartsC
       const g = echarts.init(kutu.current, undefined, { renderer: 'canvas' });
       grafik.current = g;
       g.setOption(sonAyarlar.current, true);
+      g.on('click', (p) => sonTikla.current?.(p));
       const ro = new ResizeObserver(() => g.resize());
       ro.observe(kutu.current);
       temizle = () => {

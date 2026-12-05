@@ -27,3 +27,13 @@ export function dolulukOrani(y: { yerlesen: number; kontenjan: number | null } |
 
 /** Boş olmayan sayılar. */
 export const doluSayilar = (l: (number | null | undefined)[]): number[] => l.filter((v): v is number => typeof v === 'number' && v > 0);
+
+/**
+ * Taban sırası olmayan yıl neden boş? Kontenjan dolmadıysa "dolmadi". Kontenjan dolu (yerleşen >= kontenjan) ama sıra yoksa
+ * YÖK Atlas sırayı açıklamamıştır: "aciklanmadi". Kontenjan bilinmiyorsa (geçmiş yıllar) ve yerleşen varsa da açıklanmamış sayılır.
+ */
+export function siraYokNedeni(y: { kontenjan: number | null; yerlesen: number } | undefined | null): 'dolmadi' | 'aciklanmadi' {
+  if (!y) return 'dolmadi';
+  if (y.kontenjan ? y.yerlesen >= y.kontenjan : y.yerlesen > 0) return 'aciklanmadi';
+  return 'dolmadi';
+}

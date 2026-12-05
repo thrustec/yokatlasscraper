@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { programDetayiGetir, universiteDetayiGetir } from '../../api/katalog';
 import { SayfaBulunamadi, SayfaHatasi, SayfaYukleniyor } from '../../components/Durum';
@@ -6,16 +6,17 @@ import { eksenStili, Grafik, temelAyarlar, useRenkler } from '../../components/G
 import { degisimSatiri, DegisimListesi } from '../../components/DegisimListesi';
 import { Ikon } from '../../components/Ikon';
 import { Kilitli } from '../../components/Kilitli';
+import { UniGorsel } from '../../components/UniGorsel';
 import { Kutucuk } from '../../components/Kutucuk';
 import { SiteBasligi } from '../../components/SiteBasligi';
-import { UniversiteGorseli } from '../../components/UniversiteGorseli';
 import { PT_ADI } from '../../data/sabitler';
 import { TANITIM } from '../../data/tanitim';
 import type { Burs, ProgramDetay, PuanTuru, UniversiteDetay } from '../../data/tipler';
 import { doluSayilar } from '../../lib/sira';
 import { ortanca } from '../panel/ortak';
 import { useVeri } from '../../data/useVeri';
-import { puanYaz, sayi, t } from '../../i18n';
+import { puanYaz, sayi, t, isim } from '../../i18n';
+import { kampusSvg } from '../../lib/kampus';
 import { sade } from '../../lib/metin';
 import { kaynakYazisi } from '../../lib/kaynak';
 import { ORNEK_MOD } from '../../api/ayarlar';
@@ -43,16 +44,21 @@ export function UniversiteSayfasi() {
   return <UniversiteIcerik u={veri} />;
 }
 
+// Harita motoru (three.js) düğmeye basılınca iner; sayfa açılırken indirilmez.
+const SehirHaritasi = lazy(() => import('../../components/SehirHaritasi'));
+
 function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
+  const [haritaAcik, setHaritaAcik] = useState(false);
   const [pt, setPt] = useState<PuanTuru | ''>('');
   const [suzgec, setSuzgec] = useState('');
   const [hepsi, setHepsi] = useState(false);
   const turler = (Object.keys(PT_ADI) as PuanTuru[]).filter((x) => u.programlar.some((p) => p.puanTuru === x));
   const liste = useMemo(() => {
     const k = sade(suzgec);
-    return u.programlar.filter((p) => (!pt || p.puanTuru === pt) && (!k || sade(`${p.ad} ${t(p.ad)}`).includes(k)));
+    return u.programlar.filter((p) => (!pt || p.puanTuru === pt) && (!k || sade(`${p.ad} ${isim(p.ad)}`).includes(k)));
   }, [u, pt, suzgec]);
   const gorunen = hepsi ? liste : liste.slice(0, 12);
+  const kampus = useMemo(() => ({ __html: kampusSvg({ id: u.id, short: u.kisa }, true) }), [u]);
 
   return (
     <>
@@ -63,10 +69,10 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
         </Link>
 
         <header className="uni-kahraman">
-          <div className="uni-kampus">
-            <UniversiteGorseli key={u.id} u={u} tur="photo" />
-          </div>
+          <div className="uni-kampus" dangerouslySetInnerHTML={kampus} />
+          <UniGorsel id={u.id} tur="foto" ad={u.ad} />
           <div className="uni-baslik">
+            <UniGorsel id={u.id} tur="logo" ad={u.ad} />
             <ul className="rozetler">
               <li className={u.tur === 'Vakıf' ? 'v' : ''}>{t(u.tur)}</li>
               <li>{u.ilAd}</li>
@@ -97,7 +103,7 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
                 </button>
                 {turler.map((x) => (
                   <button key={x} type="button" aria-pressed={pt === x} onClick={() => setPt(x)}>
-                    {t(PT_ADI[x])}
+                    {PT_ADI[x]}
                   </button>
                 ))}
               </div>
@@ -137,7 +143,7 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
                   <tr key={p.id}>
                     <td data-etiket={t('Program')}>
                       <Link className="satir-baslik" to={`/program/${p.id}`}>
-                        {t(p.ad)}
+                        {isim(p.ad)}
                       </Link>
                       {p.ogretimDili !== 'Türkçe' && <span className="rozet">{t(p.ogretimDili)}</span>}
                       {p.burs && <span className="rozet">{t(p.burs)}</span>}
@@ -175,9 +181,9 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
         </Kilitli>
 
         <div className="eylemler">
-          <Link className="btn alt" to={`/#il-${u.il}`}>
-            <Ikon ad="harita" /> {t('{il} haritasında gör', { il: u.ilAd })}
-          </Link>
+          <button type="button" className="btn alt" aria-expanded={haritaAcik} aria-controls="sehir-harita" onClick={() => setHaritaAcik((x) => !x)}>
+            <Ikon ad="harita" /> {haritaAcik ? t('Haritayı kapat') : t('{il} haritasında gör', { il: u.ilAd })}
+          </button>
           <Link className="btn alt" to={`/karsilastir?u=${u.id}`}>
             <Ikon ad="terazi" /> {t('Başka üniversitelerle karşılaştır')}
           </Link>
@@ -185,6 +191,20 @@ function UniversiteIcerik({ u }: { u: UniversiteDetay }) {
             <Ikon ad="ara" /> {t('Bu üniversitenin programlarını ara')}
           </Link>
         </div>
+        {haritaAcik && (
+          <section className="kart" id="sehir-harita" aria-labelledby="sh-baslik">
+            <div className="kart-bas">
+              <h2 id="sh-baslik">{t('{il} haritası', { il: u.ilAd })}</h2>
+              <Link className="btn alt" to={`/#il-${u.il}`}>
+                <Ikon ad="harita" /> {t('Tüm haritayı ayrıntılı incele')}
+              </Link>
+            </div>
+            <p className="kart-alt">{t('Şehirdeki üniversiteler. Bir iğneye basınca üniversitenin sayfası açılır.')}</p>
+            <Suspense fallback={<div className="iskelet" style={{ height: 320 }} />}>
+              <SehirHaritasi plaka={u.il} />
+            </Suspense>
+          </section>
+        )}
         <p className="kaynak">
           {ORNEK_MOD || u.yayin > 0 ? kaynakYazisi('YÖK Atlas, OpenAlex') : kaynakYazisi('YÖK Atlas')}
           {TANITIM[u.ad] && ` ${t('Tanıtım: üniversitenin web sitesi.')}`}
@@ -214,7 +234,7 @@ function UniversiteAnalizi({ u }: { u: UniversiteDetay }) {
       tooltip: { ...(temelAyarlar(r).tooltip as object), valueFormatter: (v: number) => sayi(v) },
       grid: { left: 8, right: 48, top: 8, bottom: 8, containLabel: true },
       xAxis: { type: 'value', ...eksenStili(r), axisLabel: { ...eksenStili(r).axisLabel, formatter: (v: number) => sayi(v) } },
-      yAxis: { type: 'category', inverse: true, data: dagilim.map((d) => t(PT_ADI[d.pt])), ...eksenStili(r), splitLine: { show: false } },
+      yAxis: { type: 'category', inverse: true, data: dagilim.map((d) => PT_ADI[d.pt]), ...eksenStili(r), splitLine: { show: false } },
       series: [
         {
           name: t('Kontenjan'),
@@ -246,7 +266,7 @@ function UniversiteAnalizi({ u }: { u: UniversiteDetay }) {
     const satirlar = (Object.keys(PT_ADI) as PuanTuru[])
       .filter((x) => m.has(x))
       .map((x) => ({ pt: x, ...m.get(x)!, oran: m.get(x)!.y / Math.max(1, m.get(x)!.k) }));
-    return { satirlar, bos: satirlar.reduce((a, d) => a + d.k - d.y, 0) };
+    return { satirlar, bos: satirlar.reduce((a, d) => a + d.k - d.y, 0), toplam: satirlar.reduce((a, d) => a + d.k, 0) };
   }, [detaylar.veri]);
   const artan = degisimler.slice(0, 5);
   const azalan = degisimler.slice(-5).reverse().filter((x) => x.oran > 0);
@@ -264,17 +284,17 @@ function UniversiteAnalizi({ u }: { u: UniversiteDetay }) {
         ) : (
           <>
             <p className="bos-yer">
-              <b className="num">{sayi(doluluk.bos)}</b> <span>{t('kontenjan dolmadı')}</span>
+              <b className="num">{sayi(doluluk.bos)}</b> <span>{t('kontenjan dolmadı')}</span>{doluluk.toplam > 0 && <span className="num"> ({t('toplam kontenjan içinde %{p}', { p: Math.round((doluluk.bos / doluluk.toplam) * 100) })})</span>}
             </p>
             <ul className="doluluk-liste">
               {doluluk.satirlar.map((d) => (
                 <li key={d.pt}>
-                  <span className="dl-ad">{t(PT_ADI[d.pt])}</span>
+                  <span className="dl-ad">{PT_ADI[d.pt]}</span>
                   <span className="dl-cubuk" aria-hidden="true">
                     <i style={{ width: `${Math.round(d.oran * 100)}%` }} />
                   </span>
                   <span className="dl-oran num">{Math.round(d.oran * 100)}%</span>
-                  <small>{t('{y} / {k} yer doldu', { y: sayi(d.y), k: sayi(d.k) })}</small>
+                  <small>{t('{y} / {k} yer doldu', { y: sayi(d.y), k: sayi(d.k) })} · {t('{b} yer boş (%{p})', { b: sayi(d.k - d.y), p: Math.round(((d.k - d.y) / Math.max(1, d.k)) * 100) })}</small>
                 </li>
               ))}
             </ul>
@@ -360,7 +380,7 @@ function BosProgramlar({ u }: { u: UniversiteDetay }) {
             <li key={p.id}>
               <Link to={`/program/${p.id}`}>
                 <span>
-                  <b>{t(p.ad)}</b>
+                  <b>{isim(p.ad)}</b>
                   <small>{t('{y} / {k} yer doldu', { y: sayi(p.yerlesen), k: sayi(p.kontenjan) })}</small>
                 </span>
                 <span className="num liste-sayi">{t('{n} boş', { n: sayi(bos) })}</span>

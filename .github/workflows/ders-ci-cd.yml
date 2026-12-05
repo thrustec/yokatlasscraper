@@ -1,0 +1,159 @@
+name: Ders CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: API ve veri birim testleri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r backend/requirements-dev.txt -r scraper/requirements.txt
+      - run: python -m pytest -q tests --junitxml=api-ve-veri.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-birim
+          path: api-ve-veri.xml
+          if-no-files-found: error
+
+  postgres:
+    name: PostgreSQL 17 (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: api
+            db_user: atlas_owner
+            dsn: DATA_API_TEST_DSN
+            tests: tests/backend/test_db_api_postgres.py
+          - suite: arsiv
+            db_user: postgres
+            dsn: YOKATLAS_TEST_DSN
+            tests: tests/scraper/test_bot.py::PostgreSQLTests
+          - suite: rapor
+            db_user: postgres
+            dsn: REPORT_BOT_TEST_DSN
+            tests: tests/scraper/test_reports.py::ReportDatabaseTests
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ${{ matrix.db_user }}
+          POSTGRES_PASSWORD: course-ci-only
+          POSTGRES_DB: test_yokatlas_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U ${{ matrix.db_user }} -d test_yokatlas_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r backend/requirements-dev.txt -r scraper/requirements.txt
+      - name: Entegrasyon serisini çalıştır
+        env:
+          DB_USER: ${{ matrix.db_user }}
+          DSN_VARIABLE: ${{ matrix.dsn }}
+          TEST_TARGET: ${{ matrix.tests }}
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          env "$DSN_VARIABLE=postgresql://$DB_USER:course-ci-only@127.0.0.1:$PGPORT/test_yokatlas_ci" \
+            python -m pytest -q "$TEST_TARGET" --junitxml=postgres.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-postgres-${{ matrix.suite }}
+          path: postgres.xml
+          if-no-files-found: error
+
+  yonetim:
+    name: Yönetim paneli testleri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r admin-panel/requirements.txt httpx==0.28.1 'pytest>=8,<10'
+      - run: PYTHONPATH=admin-panel python -m pytest -q admin-panel/tests --junitxml=yonetim.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-yonetim
+          path: yonetim.xml
+          if-no-files-found: error
+
+  frontend:
+    name: Web derlemesi ve tarayıcı testleri
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_API_MODE: ornek
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          PLAYWRIGHT_JUNIT_OUTPUT_FILE: tarayici.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-tarayici
+          path: frontend/tarayici.xml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unirota-web-ornek
+          path: frontend/dist
+          if-no-files-found: error
+
+  teslim:
+    name: Sürümlü teslim paketi
+    needs: [python, postgres, yonetim, frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: unirota-web-ornek
+          path: teslim/web
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: test-*
+          path: teslim/testler
+      - name: Kaynak kodu ve sürüm bilgisini paketle
+        run: |
+          git archive --format=zip --output=teslim/kaynak-kod.zip "$GITHUB_SHA"
+          printf '%s\n' "$GITHUB_SHA" > teslim/commit.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unirota-ders-teslimi-${{ github.sha }}
+          path: teslim
+          if-no-files-found: error

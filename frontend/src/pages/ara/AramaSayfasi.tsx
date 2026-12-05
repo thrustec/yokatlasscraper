@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { illeriGetir, programlariGetir, universiteleriGetir } from '../../api/katalog';
-import { useOturum } from '../../auth/OturumContext';
+import { illeriGetir, programlariGetir, tumYillariGetir, universiteleriGetir } from '../../api/katalog';
 import { Ikon } from '../../components/Ikon';
 import { SiteBasligi } from '../../components/SiteBasligi';
 import { PT_ADI, PUAN_TURLERI } from '../../data/sabitler';
 import type { ProgramOzet, PuanTuru } from '../../data/tipler';
 import { useVeri } from '../../data/useVeri';
-import { DIL, puanYaz, sayi, t } from '../../i18n';
+import { DIL, puanYaz, sayi, t, isim } from '../../i18n';
 import { aramayiAnla } from '../../lib/aramaAnlama';
 import { bolumOzetleri } from '../../lib/bolumler';
 import { dolulukOrani } from '../../lib/sira';
 import { SecimKutusu } from '../../components/SecimKutusu';
 import { Secilenler } from '../../components/Secilenler';
-import { csvYap, dosyaIndir } from '../../lib/disaAktar';
+import { IndirmeDugmeleri, type IndirilecekVeri } from '../../components/IndirmeDugmeleri';
 import { dilListesi, sade, sayiOku } from '../../lib/metin';
 
 type Siralama = 'tabanSira' | 'tabanPuan' | 'kontenjan' | 'ad' | 'universiteAd';
@@ -30,7 +29,6 @@ const SAYFA = 40;
  */
 export function AramaSayfasi() {
   const [p, setP] = useSearchParams();
-  const { kullanici } = useOturum();
   const programlar = useVeri(programlariGetir, []);
   const unis = useVeri(universiteleriGetir, []);
   const ilVerisi = useVeri(illeriGetir, []);
@@ -80,7 +78,7 @@ export function AramaSayfasi() {
     const z = setTimeout(() => ayarla({ q: yazi.trim() }), 250);
     return () => clearTimeout(z);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [yazi]);
+  }, [yazi, q, p]);
 
   // Öğretim dilleri veriden gelir (Türkçe, İngilizce, Almanca, Fransızca ...).
   const diller = useMemo(() => dilListesi(programlar.veri ?? []), [programlar.veri]);
@@ -119,7 +117,7 @@ export function AramaSayfasi() {
         if (umax !== null && u > umax) return false;
       }
       if (kelimeler.length) {
-        const m = sade(`${x.ad} ${DIL === 'en' ? t(x.ad) : ''} ${x.universiteAd} ${x.universiteKisa} ${x.ilAd}`);
+        const m = sade(`${x.ad} ${DIL === 'en' ? isim(x.ad) : ''} ${x.universiteAd} ${x.universiteKisa} ${x.ilAd}`);
         if (!eslesir(m)) return false;
       }
       return true;
@@ -153,7 +151,7 @@ export function AramaSayfasi() {
     if (!kelimeler.length) return [];
     const tam = sade(kelimeler.join(' '));
     return bolumler
-      .filter((b) => eslesir(sade(`${b.ad} ${DIL === 'en' ? t(b.ad) : ''}`)))
+      .filter((b) => eslesir(sade(`${b.ad} ${DIL === 'en' ? isim(b.ad) : ''}`)))
       .sort((a, b) => Number(sade(b.ad) === tam) - Number(sade(a.ad) === tam) || b.programSayisi - a.programSayisi)
       .slice(0, 4);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,18 +173,27 @@ export function AramaSayfasi() {
     else ayarla({ s: s === 'tabanSira' ? null : s, ters: s === 'tabanPuan' ? '1' : null });
   }
 
-  function disaAktar(bicim: 'csv' | 'json') {
-    const ad = `unirota-programlar-${new Date().toISOString().slice(0, 10)}`;
-    if (bicim === 'json') {
-      dosyaIndir(`${ad}.json`, JSON.stringify(sonuc, null, 2), 'application/json');
-      return;
+  /** İndirilecek veri. yilYil: her program için her yıl ayrı satır (şartname §16: "2024–2026 için dışa aktar"). */
+  async function indirilecek(yilYil: boolean): Promise<IndirilecekVeri> {
+    const ortak = [t('Program'), t('Üniversite'), t('Şehir'), t('Tür'), t('Puan türü')];
+    const son = [t('Burs'), t('Öğretim dili'), t('Ücret (TL)')];
+    if (!yilYil) {
+      const satirlar = sonuc.map((x) => {
+        const d = dolulukOrani(x);
+        return [isim(x.ad), x.universiteAd, x.ilAd, t(x.tur), PT_ADI[x.puanTuru], x.tabanSira, x.tabanPuan, x.kontenjan, x.yerlesen, d === null ? null : Math.round(d * 100), x.burs ? t(x.burs) : '', t(x.ogretimDili), x.ucret];
+      });
+      return { basliklar: [...ortak, t('Taban sıra'), t('Taban puan'), t('Kontenjan'), t('Yerleşen'), t('Doluluk (%)'), ...son], satirlar, json: sonuc };
     }
-    const basliklar = [t('Program'), t('Üniversite'), t('Şehir'), t('Tür'), t('Puan türü'), t('Taban sıra'), t('Taban puan'), t('Kontenjan'), t('Yerleşen'), t('Doluluk (%)'), t('Burs'), t('Öğretim dili'), t('Ücret (TL)')];
-    const satirlar = sonuc.map((x) => {
-      const d = dolulukOrani(x);
-      return [t(x.ad), x.universiteAd, x.ilAd, t(x.tur), t(PT_ADI[x.puanTuru]), x.tabanSira, x.tabanPuan === null ? null : puanYaz(x.tabanPuan), x.kontenjan, x.yerlesen, d === null ? null : Math.round(d * 100), x.burs ? t(x.burs) : '', t(x.ogretimDili), x.ucret];
-    });
-    dosyaIndir(`${ad}.csv`, csvYap(basliklar, satirlar, DIL === 'en' ? ',' : ';'), 'text/csv;charset=utf-8');
+    const yillar = await tumYillariGetir();
+    const satirlar: (string | number | null)[][] = [];
+    const json = sonuc.map((x) => ({ ...x, yillar: yillar.get(x.id) ?? [] }));
+    for (const x of sonuc) {
+      for (const y of yillar.get(x.id) ?? []) {
+        const d = dolulukOrani(y);
+        satirlar.push([isim(x.ad), x.universiteAd, x.ilAd, t(x.tur), PT_ADI[x.puanTuru], y.yil, y.tabanSira, y.tabanPuan, y.kontenjan, y.yerlesen, d === null ? null : Math.round(d * 100), x.burs ? t(x.burs) : '', t(x.ogretimDili), x.ucret]);
+      }
+    }
+    return { basliklar: [...ortak, t('Yıl'), t('Taban sıra'), t('Taban puan'), t('Kontenjan'), t('Yerleşen'), t('Doluluk (%)'), ...son], satirlar, json };
   }
 
   const yukleniyor = programlar.yukleniyor;
@@ -234,8 +241,8 @@ export function AramaSayfasi() {
                 {t('Hepsi')}
               </button>
               {PUAN_TURLERI.map((x) => (
-                <button key={x} type="button" aria-pressed={pt === x} onClick={() => ayarla({ pt: x })} title={t(PT_ADI[x])}>
-                  {t(PT_ADI[x])}
+                <button key={x} type="button" aria-pressed={pt === x} onClick={() => ayarla({ pt: x })} title={PT_ADI[x]}>
+                  {PT_ADI[x]}
                 </button>
               ))}
             </div>
@@ -379,7 +386,7 @@ export function AramaSayfasi() {
                   <Ikon ad="kitap" />
                 </span>
                 <span>
-                  <b>{t(b.ad)}</b>
+                  <b>{isim(b.ad)}</b>
                   <small>{t('Bölüm sayfası · {u} üniversite, {i} şehir', { u: sayi(b.universiteSayisi), i: sayi(b.ilSayisi) })}</small>
                 </span>
               </Link>
@@ -419,22 +426,7 @@ export function AramaSayfasi() {
               {yukleniyor ? t('Yükleniyor…') : t('{n} program', { n: sayi(sonuc.length) })}
             </h2>
             {/* Bütün veri herkese açık; toplu indirme giriş yapanlara (merve, 17 Kasım). */}
-            {sonuc.length > 0 &&
-              (kullanici ? (
-                <div className="disa">
-                  <span>{t('Dışa aktar')}:</span>
-                  <button type="button" className="btn alt kucuk" onClick={() => disaAktar('csv')}>
-                    <Ikon ad="indir" boyut={18} /> CSV / Excel
-                  </button>
-                  <button type="button" className="btn alt kucuk" onClick={() => disaAktar('json')}>
-                    <Ikon ad="indir" boyut={18} /> JSON
-                  </button>
-                </div>
-              ) : (
-                <Link className="btn alt kucuk disa-giris" to="/giris" state={{ geri: '/ara?' + p.toString() }}>
-                  <Ikon ad="kilit" boyut={18} /> {t('İndirmek için giriş yap')}
-                </Link>
-              ))}
+            {sonuc.length > 0 && <IndirmeDugmeleri ad="unirota-programlar" hazirla={indirilecek} yilSecenegi sayfaAdi={t('Programlar')} />}
           </div>
 
           {!yukleniyor && sonuc.length === 0 ? (
@@ -489,7 +481,7 @@ function ProgramSatiri({ x }: { x: ProgramOzet }) {
     <tr>
       <td data-etiket={t('Program')}>
         <Link className="satir-baslik" to={`/program/${x.id}`}>
-          {t(x.ad)}
+          {isim(x.ad)}
         </Link>
         {x.ogretimDili !== 'Türkçe' && <span className="rozet">{t(x.ogretimDili)}</span>}
       </td>

@@ -5,7 +5,7 @@
  * Herkese açık veri (Emre'nin API'si): GET /api/db/read?table=...&order_by=...&direction=asc|desc
  *   &filters={"kolon":deger}&limit=...&offset=...  -> 200 {table, data: [...], limit, offset}
  * Tablolar analytics şemasındaki site_*_v1 görünümleri (bkz. db/site_gorunumleri.sql).
- * Giriş isteyen (yetkili) analizler için Emre'nin ayrı uçlar açması bekleniyor; bkz. EMRE_DEVIR_NOTU.md.
+ * Giriş isteyen (yetkili) analizler için Emre'nin ayrı uçlar açması bekleniyor; bkz. Emre için yazılan backend notu.
  */
 import { DOSYA_MOD, ORNEK_MOD } from './ayarlar';
 import { ApiHatasi, istek } from './istemci';

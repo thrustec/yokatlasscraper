@@ -27,6 +27,8 @@ export const BOLUM_SVG: Record<string, string> = {
   sos: '<circle cx="24" cy="24" r="17"/><path d="M7 24h34M24 7c5.5 5 5.5 29 0 34M24 7c-5.5 5-5.5 29 0 34M10 15h28M10 33h28"/>',
   tar: '<path d="M24 42V22"/><path d="M24 26c-9 0-14-6-14-14 9 0 14 6 14 14z"/><path d="M24 22c0-8 5-14 14-14 0 8-5 14-14 14z"/><path d="M12 42h24"/>',
   san: '<path d="M24 6C13 6 6 14 6 23c0 9 7 15 13 15 3 0 4-2 4-4s-1-3 1-5 5-1 8-1c6 0 10-4 10-9 0-7-8-13-18-13z"/><circle cx="15" cy="21" r="2.5"/><circle cx="21" cy="13.5" r="2.5"/><circle cx="30" cy="13.5" r="2.5"/><circle cx="35.5" cy="20" r="2.5"/>',
+  tek: '<path d="M30 7a9 9 0 0 0-8.6 11.7L8 32.1a4 4 0 0 0 5.7 5.7l13.4-13.4A9 9 0 0 0 38.8 16l-5.6 5.6-5.3-1.4-1.4-5.3L32 9.2A9 9 0 0 0 30 7z"/>',
+  hiz: '<path d="M8 35h32M6 40h36"/><path d="M10 35a14 14 0 0 1 28 0"/><path d="M24 21v-4M21 17h6"/>',
   dig: '<path d="M24 6l5.2 11.6L42 19l-9.6 8.6L35 40l-11-6.4L13 40l2.6-12.4L6 19l12.8-1.4z"/>',
 };
 
@@ -56,6 +58,8 @@ export const BOLUM_GRUPLARI: BolumGrubu[] = [
   { k: 'sos', ad: 'Sosyal bilimler', c: '--yellow-soft' },
   { k: 'tar', ad: 'Tarım ve hayvancılık', c: '--green-soft' },
   { k: 'san', ad: 'Sanat ve tasarım', c: '--coral-soft' },
+  { k: 'tek', ad: 'Teknik programlar', c: '--blue-soft' },
+  { k: 'hiz', ad: 'Hizmet ve güvenlik', c: '--yellow-soft' },
   { k: 'dig', ad: 'Diğer', c: '--green-soft' },
 ];
 export const GRUP = new Map(BOLUM_GRUPLARI.map((g) => [g.k, g]));
@@ -70,20 +74,20 @@ const KURALLAR: [string, RegExp][] = [
   ['tip', /^tip(\s|\(|$)/],
   ['dis', /^dis hekimligi/],
   ['ogr', /ogretmenligi/],
-  ['bil', /bilgisayar|yazilim|yapay zeka|veri bilimi|bilisim|bilgi guvenligi|dijital oyun/],
+  ['bil', /bilgisayar|yazilim|yapay zeka|veri bilimi|bilisim|bilgi guvenligi|dijital oyun|programlama|buyuk veri|internet ve ag|siber guvenlik|mobil teknolojileri|mobil guvenlik|veri yonetimi|veri isleme|sanal ve artirilmis/],
   ['psi', /psikoloj|rehberlik/],
   ['muh', /muhendisligi|biyomuhendislik|malzeme bilimi|nanobilim|fotonik|muhendislik ve doga|enerji bilimi|uzay bilimleri/],
-  ['huk', /^hukuk/],
+  ['huk', /^hukuk|^adalet|mahkeme buro|ceza infaz/],
   [
     'isl',
-    /isletme|ekonomi|ekonometri|iktisat|ticaret|maliye|yonetim bilisim|turizm|bankacilik|finans|muhasebe|lojistik|aktuerya|pazarlama|sigortacilik|insan kaynaklari|sermaye piyasasi|otel|havacilik yonetimi|girisimcilik|gayrimenkul|enerji yonetimi|rekreasyon|yonetim bilimleri|teknoloji ve bilgi yonetimi|sanat ve kultur yonetimi/,
+    /isletme|ekonomi|ekonometri|iktisat|ticaret|maliye|yonetim bilisim|turizm|bankacilik|finans|muhasebe|lojistik|aktuerya|pazarlama|sigortacilik|insan kaynaklari|sermaye piyasasi|otel|havacilik yonetimi|girisimcilik|gayrimenkul|enerji yonetimi|rekreasyon|yonetim bilimleri|teknoloji ve bilgi yonetimi|sanat ve kultur yonetimi|lojisti|turist|buro yonetimi|cagri merkezi|sosyal guvenlik|emlak|posta hizmetleri|kooperatif|perakende|brokerlig|ucus harekat/,
   ],
   [
     'sag',
-    /hemsirelik|eczacilik|fizyoterapi|beslenme|ebelik|saglik|sagligi|odyoloji|ergoterapi|dil ve konusma|veteriner|cocuk gelisimi|gerontoloji|paramedik|perfuzyon|ortez|acil yardim/,
+    /hemsirelik|eczacilik|fizyoterapi|beslenme|ebelik|saglik|sagligi|odyoloji|ergoterapi|dil ve konusma|veteriner|cocuk gelisimi|gerontoloji|paramedik|perfuzyon|ortez|acil yardim|^tibbi (?!ve aromatik)|anestezi|optisyen|ameliyathane|yasli bakimi|eczane|diyaliz|dis protez|patoloji|odyometri|elektronorofizyoloji|hasta bakimi|engelli bakimi|podoloji|otopsi|ugrasi terapisi|nukleer tip|dezenfeksiyon|cocuk koruma|biyomedikal cihaz|laboratuvar hayvanlari/,
   ],
   ['ilt', /radyo|halkla iliskiler|gazetecilik|iletisim|reklam|medya|sinema|fotograf|televizyon|dijital yapimcilik|kurgu, ses|film tasarimi/],
-  ['mim', /mimarlik|sehir ve bolge|peyzaj/],
+  ['mim', /mimarlik|sehir ve bolge|peyzaj|mimari restorasyon|yapi ressamligi/],
   [
     'dil',
     /dili ve edebiyati|edebiyat|lehceleri|mutercim|tercumanlik|ceviribilim|dilbilim|dili ve kulturu|turkcesi|hindoloji|sinoloji|hititoloji|hungaroloji|sumeroloji/,
@@ -95,9 +99,22 @@ const KURALLAR: [string, RegExp][] = [
   ],
   [
     'tar',
-    /tarla bitkileri|bitki koruma|bahce bitkileri|tohum|toprak bilimi|zootekni|sut teknolojisi|tarim|hayvansal uretim|kanatli|hayvan yetistiriciligi|balikcilik|bitkisel uretim|tutun|yaban hayati|doga koruma|gida teknolojisi|su urunleri|ziraat/,
+    /tarla bitkileri|bitki koruma|bahce bitkileri|tohum|toprak bilimi|zootekni|sut teknolojisi|tarim|hayvansal uretim|kanatli|hayvan yetistiriciligi|balikcilik|bitkisel uretim|tutun|yaban hayati|doga koruma|gida teknolojisi|su urunleri|ziraat|aromatik bitkiler|ormancilik|sut ve|besi hayvan|seracilik|sera teknolojileri|aricilik|fidan|kumes|mantarcilik|zeytin|sulama|meyve ve sebze|cim alan|atcilik|bagcilik|findik|sarap|yag endustrisi|et ve urunleri|unlu mamuller|gida kalite/,
   ],
-  ['san', /tasarim|grafik|moda|el sanatlari|taki|kuyumculuk|turk sanatlari|cizgi film|animasyon|tiyatro|basim teknolojileri|resim|heykel|seramik|muzik|gorsel sanatlar/],
+  ['san', /tasarim|grafik|moda|el sanatlari|taki|kuyumculuk|turk sanatlari|cizgi film|animasyon|tiyatro|basim teknolojileri|resim|heykel|seramik|muzik|gorsel sanatlar|dekoratif|basim ve yayim|mobilya ve dekorasyon|halicilik|dokumacilig|tekstillerin korunmasi|eser koruma|sahne isik/],
+];
+
+/**
+ * Yedek gruplar: çoğu önlisans (TYT) teknik ve hizmet programı. Yalnız yukarıdaki gruplardan hiçbirine
+ * uymayan bölümlere bakılır; böylece "Tekstil Tasarımı" ya da "Enerji Yönetimi" gibi lisans bölümleri
+ * kendi gruplarında kalır, teknik programlar grubunu kalabalıklaştırmaz.
+ */
+const YEDEK_KURALLAR: [string, RegExp][] = [
+  [
+    'tek',
+    /^(?!.*muhendisligi).*(elektri|elektronik|makine|insaat|mekatronik|otomotiv|biyomedikal cihaz|harita|kadastro|ucak|hava araci|tekstil|giyim uretim|iklimlendirme|tasitlar|kaynak teknolojisi|insansiz|otomasyon|dogalgaz|enerji|yapi|dijital donusum|imalat|otonom|gemi|su alti|cnc|is makineleri|madencilik|akilli|silah|polimer|karbon|metalurji|kalip|rayli|nukleer teknoloji|cevre|olcum|sondaj|kalite kontrol|kozmetik|ilac uretim|deri teknolojisi|tahribatsiz|patlayici|hidrolik|hidrojen|talasli|geoteknik|doküm|dokum|mermer|yapi taslari|hammadde|optoelektronik|fiber tekne|bicakcilik|boya teknolojisi|acik deniz|laboratuvar teknolojisi|atik yonetimi|cografi bilgi|dijital fabrika|bina|havacilik elektronigi)/,
+  ],
+  ['hiz', /ascilik|pastacilik|ikram|kabin hizmetleri|ozel guvenlik|itfaiye|afet yonetimi|guzellik|sac bakimi|trafik hizmetleri|kaptanlig|surucul|golge ogretic|ceza infaz/],
 ];
 
 const GRUP_ONBELLEK = new Map<string, string[]>();
@@ -107,6 +124,7 @@ export function bolumGruplari(ad: string): string[] {
   if (!g) {
     const s = sade(ad);
     g = KURALLAR.filter(([, re]) => re.test(s)).map(([k]) => k);
+    if (!g.length) g = YEDEK_KURALLAR.filter(([, re]) => re.test(s)).map(([k]) => k);
     if (!g.length) g = ['dig'];
     GRUP_ONBELLEK.set(ad, g);
   }
@@ -206,4 +224,46 @@ export const SIRA_MAX = 3_000_000;
 export function siraKonumu(v: number, min = SIRA_MIN, max = SIRA_MAX): number {
   const l = Math.log10;
   return Math.max(0, Math.min(100, ((l(Math.max(min, v)) - l(min)) / (l(max) - l(min))) * 100));
+}
+
+/**
+ * Aynı okulda aynı bölümün birden çok programı olabilir: genel kontenjan, meslek lisesi (M.T.O.K.),
+ * KKTC uyruklu, ikinci öğretim, ayrı kampüs... Listelerde hepsi "Fırat Üniversitesi" diye görünüp karışmasın diye
+ * program adının sonundaki bu ekler okunur bir etikete çevrilir. Burs ve öğretim dili burada yok (ayrıca yazılıyor).
+ */
+export function programEkleri(programAdi: string): string[] {
+  const ekler: string[] = [];
+  let ad = programAdi.trim();
+  for (;;) {
+    const m = ad.match(/\s*\(([^()]*)\)\s*$/);
+    if (!m) break;
+    const ic = m[1].trim();
+    const s = sade(ic);
+    ad = ad.slice(0, m.index).trim();
+    if (/^(burslu|ucretli|%\s?\d+ indirimli)$/.test(s) || OGRETIM_DILI.test(s)) continue;
+    if (/^m\.?t\.?o\.?k\.?$/.test(s)) ekler.unshift('Meslek lisesi kontenjanı');
+    else if (s === 'kktc uyruklu') ekler.unshift('KKTC uyruklulara');
+    else if (s === 'io' || s === 'ikinci ogretim') ekler.unshift('İkinci öğretim');
+    else if (s === 'uzaktan ogretim') ekler.unshift('Uzaktan öğretim');
+    else if (s === 'acikogretim') ekler.unshift('Açıköğretim');
+    else ekler.unshift(ic);
+  }
+  return ekler;
+}
+
+/**
+ * Öğretim dili etiketi: "İngilizce (%30)" -> "%30 İngilizce". Türkçe programlarda yalnız aynı okulda başka dilde
+ * bir ikizi varsa yazılır (yoksa her satırda "Türkçe" kalabalık yapar).
+ */
+export function dilEtiketi(dil: string, ikizVar: boolean, cevir: (s: string) => string): string | null {
+  if (dil === 'Türkçe' && !ikizVar) return null;
+  const m = dil.match(/^(.*?)\s*\((%\s?\d+)\)$/);
+  return m ? `${m[2].replace(/\s/g, '')} ${cevir(m[1])}` : cevir(dil);
+}
+
+/** Listede aynı okulda aynı bölümün başka dilde programı olan okullar. */
+export function dilIkizleri(l: { universiteId: number; ogretimDili: string }[]): Set<number> {
+  const diller = new Map<number, Set<string>>();
+  for (const x of l) diller.set(x.universiteId, (diller.get(x.universiteId) ?? new Set()).add(x.ogretimDili));
+  return new Set([...diller].filter(([, d]) => d.size > 1).map(([id]) => id));
 }

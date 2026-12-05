@@ -3,7 +3,7 @@
 Bu dosya **hazırlıktır; deployment/DB yazma yapılmamıştır.** Eski `ops.bots` komutları ve çalışan admin paneli değiştirilmemiştir.
 
 ## Mevcut topoloji
-- Bot konteyneri: `yokatlas-admin-runner-1`; proje bind mount: `/home/celal/yokatlas -> /repo`.
+- Bot konteyneri: `yokatlas-admin-runner-1`; proje bind mount: `/opt/yokatlas-admin/repo -> /repo`.
 - DB: `yokatlas-intelligence-postgres-1`.
 - API için beklenen Docker DNS: `http://yokatlas-data-api:8000` (aynı Docker ağı gerekli).
 - Emre'nin 9 Kasım notunda API image build edilmiş ama DB bağlantısı başarısız: API **henüz hazır değil**.
@@ -23,7 +23,7 @@ Bu dosya **hazırlıktır; deployment/DB yazma yapılmamıştır.** Eski `ops.bo
 3. Botun API erişimi ve `/status` doğrulaması yapılır:
    `sudo docker exec yokatlas-admin-runner-1 python -c "import urllib.request; print(urllib.request.urlopen('http://yokatlas-data-api:8000/status', timeout=5).read().decode())"`
 4. **Önce ayrı test ortamında** küçük bir `ingestion_runs -> api_responses -> source_records` yazma testi yapılır; aynı kaydın tekrar denenmesi/idempotency ve checkpoint kontrol edilir. Üretimde körlemesine INSERT yapılmaz.
-5. Bot dosyaları güncel checkout'tan `/home/celal/yokatlas/scraper/data_api/` altına kontrollü aktarılır. `--help` veya Python import ile giriş noktası doğrulanır.
+5. Bot dosyaları güncel checkout'tan `/opt/yokatlas-admin/repo/scraper/data_api/` altına kontrollü aktarılır. `--help` veya Python import ile giriş noktası doğrulanır.
 6. Admin panelinde **mevcut bot kayıtlarının** komutları yedeklendikten ve panel ayarları uyumluluğu doğrulandıktan sonra yalnız şu üç kayıt değiştirilir:
    - `yokatlas`: `python -m scraper.data_api.panel yokatlas`
    - `sege`: `python -m scraper.data_api.panel sege`
